@@ -107,7 +107,8 @@ RUSTC_BOOTSTRAP=1 cargo check -Zbuild-std=std,panic_abort --target x86_64-pc-win
 拉源码的做法：`git clone --depth 1 --branch <rustc 版本号> --filter=blob:none --sparse https://github.com/rust-lang/rust.git`，`git sparse-checkout set library`；`library/backtrace` 是子模块，要按 `git ls-tree HEAD library/backtrace` 给出的提交号从 `rust-lang/backtrace-rs` 单独拉下来放进去；最后把 `library` 链接到 `$(rustc --print sysroot)/lib/rustlib/src/rust/library`。
 
 ## 发布
-- 改 `src-tauri/tauri.conf.json` 和 `Cargo.toml` 的版本号（`Cargo.lock` 里 clipline 的版本跟着变），更新 `RELEASE_NOTES.md`，并在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 最上面各加一节 `## vX.Y.Z · 日期`——「已更新」卡片按版本号找这一节，找不到就显示「没有写更新说明」。
+- 改 `src-tauri/tauri.conf.json` 和 `Cargo.toml` 的版本号（`Cargo.lock` 里 clipline 的版本跟着变），重写 `RELEASE_NOTES.md`（写法见下一条），并在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 最上面各加一节 `## vX.Y.Z · 日期`——「已更新」卡片按版本号找这一节，找不到就显示「没有写更新说明」。
+- `RELEASE_NOTES.md` **只写这一个版本**，每次整份重写，不往下累加：开头是下载说明和链接（用完整网址，发布页上相对链接打不开），然后一个 `## vX.Y.Z 更新内容`，下面最多五六条、每条一两句；细节放 `CHANGELOG.md`。程序里的更新卡片也显示这份内容：从第一个 `##` 标题开始，只认标题、列表、粗体、行内代码，所以链接和表格一律放在标题之前。
 - 工作流里的 Actions 都已是 Node.js 24 版本（checkout@v7、setup-node@v7、upload-artifact@v7、action-gh-release@v3、rust-cache@v2.9+）。
 - 运行 Actions → **Release** 工作流：默认直接发布（`publish=true`）；想先试再发，取消勾选 `publish` 即生成草稿。推送 `v*` 标签也会直接发布。标签会自动打在当前提交上。
 - 注意：在 Claude 会话里无法编辑或发布已有的 Release（GitHub 接口拒绝），草稿只能由仓库主人在网页上点「Publish release」。
