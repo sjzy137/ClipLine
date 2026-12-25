@@ -7,9 +7,10 @@ const getCurrentWindow = T.window.getCurrentWindow;
 const I = {
   zh: {
     title: "设置", pgGeneral: "常规", pgInvoke: "呼出与快捷键", pgClip: "剪贴板", pgNotes: "便签", pgLook: "外观", pgAbout: "关于", pgDonate: "打赏", donateLead: "ClipLine 是免费、开源的。如果它确实替你省了事，可以扫码请我喝杯茶。", donateNote: "打赏完全自愿：不解锁任何功能（所有功能本来就都给你），也不换来「优先处理」，issue 一视同仁地看。", donateWx: "微信", donateAli: "支付宝", donateThanks: "谢谢你用它。", secDrag: "拖出卡片", secBag: "收纳袋", secHotkeys: "快捷键", hkClip: "剪贴板绳", hkNotes: "便签绳", hkShot: "截图上绳", hkShotSub: "框选区域或点选窗口后可挂上绳、标注、识别文字、钉在桌面；也能取色",
-    hkHint: "点击后按下组合键录制", hkCollage: "拼图", hkCollageSub: "打开拼图窗口（几张图排成一张）。默认不设；录制时按 Backspace 清除", hkNone: "未设置", restoreDefault: "恢复默认",
+    hkHint: "点击后按下组合键录制", hkCollage: "拼图", hkCollageSub: "打开拼图窗口（几张图排成一张）。默认不设；录制时按 Backspace 清除", hkHang: "挂上剪贴板内容", hkHangSub: "把剪贴板里现在的内容挂上绳，绳子不放下来，屏幕下方提示一下。默认不设；录制时按 Backspace 清除", hkNone: "未设置", restoreDefault: "恢复默认",
     secInvoke: "呼出方式", hoverOn: "顶边悬停呼出", hoverMode: "触发方式", hoverModeSub: "停留：顶到顶边停一下就放绳。滑行：顶到顶边后贴着顶边横着滑一段才放绳，关网页、点标签页不容易误呼出", modeDwell: "停留", modeSlide: "滑行", slideDist: "滑行距离", slideDistSub: "占屏幕宽度的比例，往左往右都算；滑的时候离开顶边就取消。滑行时顶上会有一条细线，滑到刻度处放绳", skipFs: "全屏时不呼出", skipFsSub: "看全屏视频、玩游戏、放幻灯片时，顶边悬停不放绳（最大化的窗口不算全屏）。快捷键、托盘照常可用", dwell: "停顿时长", flip: "左右翻转修饰键", hangOn: "拖文件到屏幕顶部自动放绳", dragApps: "也接住这些文件管理器", dragAppsSub: "资源管理器和桌面一直都接。从下面这些程序里拖文件到顶部，绳子也会放下来接住；每行一个程序名（.exe 可省略），可用下方菜单从打开的窗口中添加", hzRange: "触发范围", hzSub: "鼠标顶到顶边的这一段才呼出（拖文件到顶部也一样）。两端留空，关浏览器、点左上角菜单时就不会误呼出；左段出剪贴板绳，右段出便签绳。拖动两端的圆点可自己调", hzFull: "整条", hzCorners: "避开两角", hzMiddle: "只用中间", hzClip: "剪贴板", hzNotes: "便签", moveMod: "拖出卡片时「移动」用的按键", secPlace: "便签摆放", notesFree: "自由摆放", notesSplit: "每块屏各挂各的便签", notesSplitSub: "接着多块屏时，每块屏的便签绳挂自己的便签，按住夹子可以拖到另一块屏上；自由摆放一并打开。剪贴板绳仍是一根。拔掉的屏上的便签先挂到主屏，插回来就归位", bagAt: "收纳袋挂在", bagAtSub: "袋子里的便签是同一份；右键绳上的袋子也能改", bagMain: "主屏", bagAll: "每块屏都挂", notesFreeSub: "按住夹子左右滑，松手停在哪就定在哪，位置会记住；关闭则居中排列（底部「自由摆放」按钮也可切换）", foldDate: "按日期折叠", foldDateSub: "今天的卡片散挂；更早的自动折成「三日内 / 一周内 / 更早」三叠（底部「按日期」按钮也可切换）", moveModSub: "开始拖动时按住即为移动（之后可松开）；不按为复制。默认 Shift，与 Windows 习惯一致", textExt: "文字卡片、便签拖到文件夹时保存为",
     flipNone: "关闭", mShift: "Shift", mCtrl: "Ctrl", mAlt: "Alt",
+    secMode: "上绳方式", clipMode: "复制的内容", modeAuto: "自动上绳", modeHand: "手动上绳", clipModeSub: "自动：复制了就挂上绳。手动：复制的内容不会自己挂上来，ClipLine 也不去读剪贴板；想留的时候点剪贴板绳上方的 +，或用快捷键、托盘菜单「挂上剪贴板内容」。拖文件到顶边、截图、监听文件夹不受影响。托盘菜单里也能切换",
     secClean: "自动清理", retention: "剪贴板卡片保留", retentionSub: "超过天数的卡片自动取下（单位：天）；收藏的卡片不清理", days: "天", bagDays: "收纳袋便签保留", forever: "永久", bagDaysSub: "已完成的便签在收纳袋里保留多少天（单位：天）；绳上的便签不会被清理。收纳袋左下角也能直接改",
     secGeneral: "常规", language: "语言", langAuto: "跟随系统", autostart: "开机自启动",
     lineDisplay: "晾衣绳出现在", ldCursor: "跟随鼠标", ldPrimary: "主显示器", ldMon: "显示器", ldMain: "（主）", ldMissing: "（未连接）", ldSub: "跟随鼠标：在哪块屏幕顶边呼出就在哪块屏幕放下；选定的显示器未连接时改用主显示器。提醒和更新卡片也弹在这块屏幕上",
@@ -37,6 +38,7 @@ const I = {
       ["呼出", "鼠标顶到屏幕最上沿：左半剪贴板绳、右半便签绳（两端角落默认不触发）；按住翻转键左右对调。或用快捷键。"],
       ["固定", "点底部栏的图钉，绳子一直挂着、重启后也在，别的窗口可以盖住它；碰一下顶边就浮上来。Esc 或快捷键收起，再点图钉取消。"],
       ["剪贴板卡", "单击复制（卡上浮现「已复制」）；文字卡双击放大编辑，图片双击复制，文件双击打开；右键看更多操作。"],
+      ["手动上绳", "复制太多、绳子总是满？在「剪贴板」页或托盘菜单改为手动上绳：复制后点剪贴板绳上方的 + 才挂。右键卡片「取下未收藏的」一次清掉。"],
       ["便签", "点绳上方 + 新建；单击便签打开阅读视图，双击编辑；内容显示不全时，鼠标停在便签上用滚轮滚动。"],
       ["收藏", "悬停卡片点右下角 ☆：收藏的卡固定在左端，不参与自动清理。"],
       ["文件/拖拽", "复制文件自动上绳；按住卡片外拖=复制，Shift 拖=移动。文字卡拖到文件夹成 .txt/.md，拖到输入框即插入文字。把文件拖到屏幕最顶端，绳子会滑下来接住。"],
@@ -46,9 +48,10 @@ const I = {
   },
   en: {
     title: "Settings", pgGeneral: "General", pgInvoke: "Invoke & hotkeys", pgClip: "Clipboard", pgNotes: "Notes", pgLook: "Appearance", pgAbout: "About", pgDonate: "Tip jar", donateLead: "ClipLine is free and open source. If it has saved you some trouble, you can scan a code to buy me a cup of tea.", donateNote: "Entirely optional: it unlocks nothing (you already have every feature) and buys no priority — every issue is read the same way.", donateWx: "WeChat Pay", donateAli: "Alipay", donateThanks: "Thanks for using it.", secDrag: "Dragging cards out", secBag: "Done bag", secHotkeys: "Hotkeys", hkClip: "Clipboard line", hkNotes: "Notes line", hkShot: "Screenshot", hkShotSub: "Select a region or click a window, then hang, annotate, OCR or pin it — or pick a colour",
-    hkHint: "Click, then press a key combo", hkCollage: "Collage", hkCollageSub: "Opens the collage window (several pictures as one). Unset by default; press Backspace while recording to clear", hkNone: "Not set", restoreDefault: "Restore defaults",
+    hkHint: "Click, then press a key combo", hkCollage: "Collage", hkCollageSub: "Opens the collage window (several pictures as one). Unset by default; press Backspace while recording to clear", hkHang: "Hang the clipboard", hkHangSub: "Hangs what is on the clipboard now; the line stays up and a short message appears near the bottom of the screen. Unset by default; press Backspace while recording to clear", hkNone: "Not set", restoreDefault: "Restore defaults",
     secInvoke: "Invoke", hoverOn: "Drop on top-edge hover", hoverMode: "Trigger", hoverModeSub: "Dwell: press against the top edge and pause. Slide: touch the top edge, then slide along it for a stretch — closing a tab or clicking one rarely sets it off", modeDwell: "Dwell", modeSlide: "Slide", slideDist: "Slide distance", slideDistSub: "Share of the screen width, either way; leaving the edge mid-slide cancels. A thin line at the top shows the slide; the line drops at the tick", skipFs: "Not over full screen", skipFsSub: "No hover drop while a full-screen video, game or slide show is in front (a maximised window is not full screen). Hotkeys and the tray still work", dwell: "Dwell", flip: "Flip modifier", hangOn: "Drag files to top edge to drop the line", dragApps: "Also catch these file managers", dragAppsSub: "Explorer and the desktop always count. File drags that start in these programs drop the line too; one program per line (.exe optional), or add one from the open windows below", hzRange: "Trigger span", hzSub: "Only this part of the top edge summons the line (dragging files up too). Leaving the ends out keeps closing a browser or opening a top-left menu from setting it off; the left part drops the clipboard line, the right part the notes line. Drag the dots to adjust", hzFull: "Whole edge", hzCorners: "Skip corners", hzMiddle: "Middle only", hzClip: "Clipboard", hzNotes: "Notes", moveMod: "Key for moving when dragging a card out", secPlace: "Placement", notesFree: "Free placement", notesSplit: "Separate notes on each screen", notesSplitSub: "With several monitors, each one's notes line holds its own notes; drag a note by its clip to another screen. Comes with free placement. The clipboard stays one line. Notes of an unplugged screen hang on the primary one until it is back", bagAt: "The bag hangs on", bagAtSub: "It is one and the same bag; right-clicking it on the line works too", bagMain: "Primary screen", bagAll: "Every screen", notesFreeSub: "Hold a note's clip and slide: it stays where you let go, and the place is remembered. Off = centred (also via the Free button at the bottom)", foldDate: "Fold by date", foldDateSub: "Today's cards hang loose; older ones fold into Last 3 days / This week / Older (also via the By date button)", moveModSub: "Hold it when the drag starts to move (you can let go afterwards); otherwise it copies. Default Shift, as in Windows", textExt: "Text cards & notes dragged to a folder become",
     flipNone: "Off", mShift: "Shift", mCtrl: "Ctrl", mAlt: "Alt",
+    secMode: "Hanging", clipMode: "What you copy", modeAuto: "Hangs automatically", modeHand: "By hand", clipModeSub: "Automatically: every copy hangs on the line. By hand: copies don't hang by themselves and ClipLine doesn't read the clipboard; when you want to keep one, click + above the clipboard line, or use the hotkey or “Hang the clipboard” in the tray menu. Files dragged to the top edge, screenshots and watched folders are not affected. The tray menu can switch this too",
     secClean: "Auto cleanup", retention: "Keep clipboard cards", retentionSub: "Cards older than this (days) are taken down; favourites are kept", days: "days", bagDays: "Keep notes in the done bag", forever: "Forever", bagDaysSub: "How many days finished notes stay in the done bag; notes on the line are never cleaned up. Also changeable from the bag itself",
     secGeneral: "General", language: "Language", langAuto: "Follow system", autostart: "Launch at startup",
     lineDisplay: "Line appears on", ldCursor: "Follow the mouse", ldPrimary: "Primary display", ldMon: "Display", ldMain: " (primary)", ldMissing: " (not connected)", ldSub: "Follow the mouse: it drops on whichever screen's top edge you use; a chosen display that is unplugged falls back to the primary one. Reminder and update cards appear on that screen too",
@@ -76,6 +79,7 @@ const I = {
       ["Invoke", "Top edge: left = clipboard, right = notes (corners left out by default); hold the flip key to swap. Or hotkeys."],
       ["Pin", "The pin in the bottom bar keeps the line down, also after a restart; windows may cover it, touching the top edge lifts it. Esc or the hotkey puts it away; click the pin again to unpin."],
       ["Clips", "Click copies; double-click edits text, copies an image or opens a file; right-click for more."],
+      ["By hand", "Line always full? Switch to hanging by hand (Clipboard page or tray menu): copy, then click + above the clipboard line to hang it. Right-click a card → Take down all but favourites clears the rest."],
       ["Notes", "+ above the line adds one; click a note to read it in full, double-click to edit; when it doesn't fit, scroll it with the wheel."],
       ["Favourites", "Hover a card and click ☆: favourites stay at the left end and are kept from auto-cleanup."],
       ["Files/drag", "Copied files hang; drag a card out = copy, Shift-drag = move; drag files to the top edge to drop them on the line."],
@@ -140,7 +144,7 @@ document.addEventListener("keydown", (e) => {
   if (!capturing) return;
   e.preventDefault(); e.stopPropagation();
   // The optional hotkeys can be cleared: Backspace / Delete with no modifier.
-  if ((e.code === "Backspace" || e.code === "Delete") && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && (capturing.field === "hotkey_shot" || capturing.field === "hotkey_collage")) {
+  if ((e.code === "Backspace" || e.code === "Delete") && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && ["hotkey_shot", "hotkey_collage", "hotkey_hang"].includes(capturing.field)) {
     draft[capturing.field] = "";
     capturing.el.textContent = t("hkNone"); capturing.el.classList.remove("capturing");
     capturing = null; return;
@@ -278,8 +282,9 @@ function pageInvoke(body) {
   s1.appendChild(row(t("hkNotes"), mkHk("hotkey_notes")));
   s1.appendChild(row(t("hkShot"), mkHk("hotkey_shot"), t("hkShotSub")));
   s1.appendChild(row(t("hkCollage"), mkHk("hotkey_collage"), t("hkCollageSub")));
+  s1.appendChild(row(t("hkHang"), mkHk("hotkey_hang"), t("hkHangSub")));
   const restore = document.createElement("button"); restore.className = "btn-mini"; restore.textContent = t("restoreDefault");
-  restore.onclick = () => { draft.hotkey_clip = "Ctrl+Alt+C"; draft.hotkey_notes = "Ctrl+Alt+N"; draft.hotkey_shot = "Ctrl+Alt+S"; draft.hotkey_collage = ""; render(); };
+  restore.onclick = () => { draft.hotkey_clip = "Ctrl+Alt+C"; draft.hotkey_notes = "Ctrl+Alt+N"; draft.hotkey_shot = "Ctrl+Alt+S"; draft.hotkey_collage = ""; draft.hotkey_hang = ""; render(); };
   const rr = document.createElement("div"); rr.className = "set-row"; rr.style.justifyContent = "flex-end"; rr.appendChild(restore);
   s1.appendChild(rr);
   body.appendChild(s1);
@@ -357,6 +362,10 @@ function hoverSpan() {
 }
 
 function pageClip(body) {
+  const s0 = section(t("secMode"));
+  s0.appendChild(row(t("clipMode"), seg(draft.clip_mode === "manual" ? "manual" : "auto", [["auto", t("modeAuto")], ["manual", t("modeHand")]], (v) => draft.clip_mode = v), t("clipModeSub")));
+  body.appendChild(s0);
+
   const s1 = section(t("secClean"));
   s1.appendChild(row(t("retention"), seg(draft.retention_days, [[7, "7"], [14, "14"], [30, "30"], [90, "90"]], (v) => draft.retention_days = parseInt(v, 10)), t("retentionSub")));
   s1.appendChild(row(t("foldDate"), switchEl(draft.fold_by_date !== false, (v) => draft.fold_by_date = v), t("foldDateSub")));
@@ -702,6 +711,8 @@ window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !capturing
 $("historyBack").addEventListener("click", hideHistory);
 // "Pause top-edge summon" in the tray flips the same switch.
 try { T.event.listen("settings:hover", (ev) => { draft.hover_enabled = !!ev.payload; if (page === "invoke") render(); }); } catch (e) {}
+// So does "hang by hand / automatically".
+try { T.event.listen("clip:mode", (ev) => { draft.clip_mode = ev.payload; if (page === "clip") render(); }); } catch (e) {}
 try { T.event.listen("settings:goto", (ev) => { if (ev.payload === "history") showHistory(); }); } catch (e) {}
 
 window.addEventListener("error", (e) => { const el = document.getElementById("setErr"); if (el) el.textContent = "错误: " + (e.message || e.error || e); });
@@ -709,7 +720,7 @@ window.addEventListener("unhandledrejection", (e) => { const el = document.getEl
 (async function boot() {
   try { const s = await invoke("get_settings"); if (s) cfg = JSON.parse(s); } catch (e) {}
   try { monitors = (await invoke("list_monitors")) || []; } catch (e) {}
-  draft = Object.assign({ notes_free: false, notes_split: false, bag_at: "", history_days: 30, hotkey_clip: "Ctrl+Alt+C", hotkey_notes: "Ctrl+Alt+N", hover_enabled: true, dwell_ms: 250, hover_mode: "dwell", slide_pct: 20, hover_skip_fullscreen: true, flip_mod: "shift", retention_days: 30, lang: "auto", autostart: false, theme: "soft", watch_folders: [], font_family: "default", font_size: "medium", reminder_presets: ["m15", "h1", "tomorrow"], drop_to_hang: true, text_drag_ext: "txt", accent: "terra", move_mod: "shift", fold_by_date: true, hotkey_shot: "Ctrl+Alt+S", hotkey_collage: "", tray_icon: "a", update_mode: "notify", skipped_version: "", line_display: "cursor", todo_badge: true, todo_paste: true, todo_lead_min: 60, todo_date_days: 0, todo_date_time: "09:00", todo_noon_off: "12:00", todo_work_off: "17:30", todo_verbs: "", todo_prefixes: "", todo_times: "", clip_skip_secret: true, clip_ignore_apps: "", search_engine: "baidu", search_url: "", drag_apps: DEFAULT_DRAG_APPS, data_dir: "" }, cfg);
+  draft = Object.assign({ notes_free: false, notes_split: false, bag_at: "", history_days: 30, hotkey_clip: "Ctrl+Alt+C", hotkey_notes: "Ctrl+Alt+N", hover_enabled: true, dwell_ms: 250, hover_mode: "dwell", slide_pct: 20, hover_skip_fullscreen: true, flip_mod: "shift", retention_days: 30, lang: "auto", autostart: false, theme: "soft", watch_folders: [], font_family: "default", font_size: "medium", reminder_presets: ["m15", "h1", "tomorrow"], drop_to_hang: true, text_drag_ext: "txt", accent: "terra", move_mod: "shift", fold_by_date: true, hotkey_shot: "Ctrl+Alt+S", hotkey_collage: "", hotkey_hang: "", clip_mode: "auto", tray_icon: "a", update_mode: "notify", skipped_version: "", line_display: "cursor", todo_badge: true, todo_paste: true, todo_lead_min: 60, todo_date_days: 0, todo_date_time: "09:00", todo_noon_off: "12:00", todo_work_off: "17:30", todo_verbs: "", todo_prefixes: "", todo_times: "", clip_skip_secret: true, clip_ignore_apps: "", search_engine: "baidu", search_url: "", drag_apps: DEFAULT_DRAG_APPS, data_dir: "" }, cfg);
   document.documentElement.dataset.accent = draft.accent || "terra";
   previewFont(draft.font_family);
   LANG = pickLang(draft);

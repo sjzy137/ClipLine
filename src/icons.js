@@ -47,6 +47,9 @@
     download: '<path d="M8 2v7.6M5 6.8 8 9.8l3-3"/><path d="M2.5 10.6v1.7a1.4 1.4 0 0 0 1.4 1.4h8.2a1.4 1.4 0 0 0 1.4-1.4v-1.7"/>',
     restart: '<path d="M13.2 8A5.2 5.2 0 1 1 11.4 4.1"/><path d="M12.1 1.7v2.9H9.2"/>',
     power: '<path d="M8 2v5.4"/><path d="M4.6 4.3a5.2 5.2 0 1 0 6.8 0"/>',
+    takeRest: '<path d="M2 3.2h12M5 5.8v7M3 10.8l2 2 2-2M11 5.8v7M9 10.8l2 2 2-2"/>',
+    // up onto the rope (the counterpart of `edge`)
+    hang: '<path d="M2 2.6h12M8 13.4V5.6M5.3 8.3 8 5.6l2.7 2.7"/>',
     database: '<ellipse cx="8" cy="3.8" rx="5.3" ry="1.9"/><path d="M2.7 3.8v8.4c0 1 2.4 1.9 5.3 1.9s5.3-.9 5.3-1.9V3.8M2.7 8c0 1 2.4 1.9 5.3 1.9s5.3-.9 5.3-1.9"/>',
   };
   const icon = (n) => `<svg class="mi-ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;

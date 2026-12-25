@@ -30,7 +30,8 @@ mod imp {
     };
     use windows::Win32::Foundation::POINT;
 
-    static PAUSED: AtomicBool = AtomicBool::new(false);
+    /// Setting `clip_mode` = manual: copies are not hung by themselves.
+    static MANUAL: AtomicBool = AtomicBool::new(false);
     static PREV_HWND: AtomicIsize = AtomicIsize::new(0);
     static IMAGES_DIR: Lazy<Mutex<PathBuf>> = Lazy::new(|| Mutex::new(PathBuf::from(".")));
     static LAST_SET_TEXT: Lazy<Mutex<String>> = Lazy::new(|| Mutex::new(String::new()));
@@ -83,14 +84,8 @@ mod imp {
         }
     }
 
-    pub fn paused() -> bool {
-        PAUSED.load(Relaxed)
-    }
-
-    pub fn toggle_paused() -> bool {
-        let v = !PAUSED.load(Relaxed);
-        PAUSED.store(v, Relaxed);
-        v
+    pub fn set_manual(on: bool) {
+        MANUAL.store(on, Relaxed);
     }
 
     pub fn cursor_pos() -> Option<(i32, i32)> {
@@ -295,6 +290,89 @@ mod imp {
         serde_json::to_value(item).ok()
     }
 
+    // ---- reading the clipboard ----------------------------------------------
+
+    enum Grab {
+        Files(Vec<String>),
+        Text(String),
+        Image(arboard::ImageData<'static>),
+    }
+
+    /// What is on the clipboard now: files copied in Explorer (CF_HDROP)
+    /// first, then text, then a picture. `seen` = text to pass over (the
+    /// watcher's last one), so that a picture next to it still counts.
+    fn grab(cb: &mut arboard::Clipboard, seen: Option<&str>) -> Option<Grab> {
+        let files = get_files();
+        if !files.is_empty() {
+            return Some(Grab::Files(files));
+        }
+        if let Ok(t) = cb.get_text() {
+            if !t.trim().is_empty() && seen != Some(t.as_str()) {
+                return Some(Grab::Text(t));
+            }
+        }
+        cb.get_image().ok().map(Grab::Image)
+    }
+
+    fn file_item(files: Vec<String>) -> ClipItem {
+        ClipItem {
+            id: new_id(),
+            kind: "file".into(),
+            text: Some(files.join("\n")),
+            thumb: None,
+            path: None,
+            files: Some(files),
+            w: None,
+            h: None,
+            ts: now_ms(),
+        }
+    }
+
+    fn text_item(t: String) -> ClipItem {
+        ClipItem {
+            id: new_id(),
+            kind: "text".into(),
+            text: Some(t),
+            thumb: None,
+            path: None,
+            files: None,
+            w: None,
+            h: None,
+            ts: now_ms(),
+        }
+    }
+
+    /// Hang by hand: a card for what is on the clipboard now, as JSON for the
+    /// frontend. Nothing is compared with earlier copies (the user asked for
+    /// it; `addClip` moves a duplicate to the front), and the ignored apps
+    /// don't apply (whose copy it was is not known here). A password
+    /// manager's mark still does. Err: "secret" | "none".
+    pub fn hang() -> Result<serde_json::Value, &'static str> {
+        for attempt in 0..4 {
+            if attempt > 0 {
+                // Another program may be holding the clipboard open.
+                std::thread::sleep(std::time::Duration::from_millis(70));
+            }
+            if raw::count_formats().unwrap_or(0) == 0 {
+                return Err("none");
+            }
+            if crate::privacy::marked_secret() {
+                return Err("secret");
+            }
+            let Ok(mut cb) = arboard::Clipboard::new() else { continue };
+            let item = match grab(&mut cb, None) {
+                Some(Grab::Files(f)) => Some(file_item(f)),
+                Some(Grab::Text(t)) => Some(text_item(t)),
+                Some(Grab::Image(img)) => save_image(&img),
+                None => None,
+            };
+            if let Some(v) = item.and_then(|i| serde_json::to_value(i).ok()) {
+                return Ok(v);
+            }
+        }
+        Err("none")
+    }
+
     pub fn start_clipboard_watch(app: AppHandle) {
         std::thread::spawn(move || {
             let mut cb = match arboard::Clipboard::new() {
@@ -310,11 +388,23 @@ mod imp {
             // change — that is still the app the user copied from.
             let mut seen_seq: u32 = unsafe { GetClipboardSequenceNumber() };
             let mut pending: Option<(u32, Vec<crate::privacy::Ident>)> = None;
+            let mut was_manual = false;
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(300));
-                if PAUSED.load(Relaxed) {
+                // Hanging by hand: the clipboard is left alone altogether.
+                if MANUAL.load(Relaxed) {
+                    was_manual = true;
+                    continue;
+                }
+                if was_manual {
+                    // Automatic again: from the next copy on, not what was
+                    // copied before the switch.
+                    was_manual = false;
                     seen_seq = unsafe { GetClipboardSequenceNumber() };
                     pending = None;
+                    last_text.clear();
+                    last_img = 0;
+                    last_files = 0;
                     continue;
                 }
                 let seq = unsafe { GetClipboardSequenceNumber() };
@@ -339,65 +429,34 @@ mod imp {
                     continue;
                 }
 
-                // Files copied in Explorer (CF_HDROP) take priority.
-                let files: Vec<String> = get_clipboard(formats::FileList).unwrap_or_default();
-                if !files.is_empty() {
-                    let sig = files_sig(&files);
-                    if sig != last_files {
-                        last_files = sig;
-                        let ours = LAST_SET_FILES.lock().map(|g| *g == files).unwrap_or(false);
-                        if !ours {
-                            let item = ClipItem {
-                                id: new_id(),
-                                kind: "file".into(),
-                                text: Some(files.join("\n")),
-                                thumb: None,
-                                path: None,
-                                files: Some(files.clone()),
-                                w: None,
-                                h: None,
-                                ts: now_ms(),
-                            };
-                            let _ = app.emit("clip:add", item);
+                match grab(&mut cb, Some(&last_text)) {
+                    Some(Grab::Files(files)) => {
+                        let sig = files_sig(&files);
+                        if sig != last_files {
+                            last_files = sig;
+                            let ours = LAST_SET_FILES.lock().map(|g| *g == files).unwrap_or(false);
+                            if !ours {
+                                let _ = app.emit("clip:add", file_item(files));
+                            }
                         }
                     }
-                    continue;
-                }
-
-                if let Ok(t) = cb.get_text() {
-                    let trimmed = t.trim();
-                    if !trimmed.is_empty() && t != last_text {
-                        let ours = LAST_SET_TEXT
-                            .lock()
-                            .map(|g| *g == t)
-                            .unwrap_or(false);
+                    Some(Grab::Text(t)) => {
+                        let ours = LAST_SET_TEXT.lock().map(|g| *g == t).unwrap_or(false);
                         last_text = t.clone();
                         if !ours {
-                            let item = ClipItem {
-                                id: new_id(),
-                                kind: "text".into(),
-                                text: Some(t),
-                                thumb: None,
-                                path: None,
-                                files: None,
-                                w: None,
-                                h: None,
-                                ts: now_ms(),
-                            };
-                            let _ = app.emit("clip:add", item);
-                        }
-                        continue;
-                    }
-                }
-
-                if let Ok(img) = cb.get_image() {
-                    let sig = img_sig(&img);
-                    if sig != 0 && sig != last_img {
-                        last_img = sig;
-                        if let Some(item) = save_image(&img) {
-                            let _ = app.emit("clip:add", item);
+                            let _ = app.emit("clip:add", text_item(t));
                         }
                     }
+                    Some(Grab::Image(img)) => {
+                        let sig = img_sig(&img);
+                        if sig != 0 && sig != last_img {
+                            last_img = sig;
+                            if let Some(item) = save_image(&img) {
+                                let _ = app.emit("clip:add", item);
+                            }
+                        }
+                    }
+                    None => {}
                 }
             }
         });
@@ -410,11 +469,9 @@ mod imp {
     use tauri::AppHandle;
 
     pub fn set_images_dir(_p: PathBuf) {}
-    pub fn paused() -> bool {
-        false
-    }
-    pub fn toggle_paused() -> bool {
-        false
+    pub fn set_manual(_on: bool) {}
+    pub fn hang() -> Result<serde_json::Value, &'static str> {
+        Err("none")
     }
     pub fn cursor_pos() -> Option<(i32, i32)> {
         None

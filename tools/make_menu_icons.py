@@ -18,7 +18,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAMES = ["clipboard", "note", "shot", "monitor", "collage", "notePlus", "pause", "play",
-         "edge", "edgeOff", "gear", "download", "restart", "power"]
+         "edge", "edgeOff", "gear", "download", "restart", "power", "hang"]
 SIZE = 16
 # Ink for a light menu (Windows 11 menus are near white) and for a dark one.
 INK = {"light": "#3d3d3d", "dark": "#dcdcdc"}

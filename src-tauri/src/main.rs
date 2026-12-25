@@ -3,6 +3,7 @@
 mod datadir;
 mod display;
 mod edge;
+mod flash;
 mod native;
 mod privacy;
 mod rope;
@@ -73,6 +74,8 @@ struct Settings {
     notes_free: bool,              // notes stay where they are slid to (off = centred)
     hotkey_shot: String,           // region screenshot ("" = off)
     hotkey_collage: String,        // collage window ("" = off, the default)
+    hotkey_hang: String,           // hang what is on the clipboard now ("" = off, the default)
+    clip_mode: String,             // auto (every copy hangs) | manual (only what the user hangs)
     tray_icon: String,             // a terracotta | b deep-sea blue | c leica red | d sky | e mint
     update_mode: String,           // auto | notify | off — background check against GitHub Releases
     skipped_version: String,       // "Skip this version" — not offered again by the background check
@@ -187,6 +190,8 @@ impl Default for Settings {
             notes_free: false,
             hotkey_shot: "Ctrl+Alt+S".into(),
             hotkey_collage: String::new(),
+            hotkey_hang: String::new(),
+            clip_mode: "auto".into(),
             tray_icon: "a".into(),
             update_mode: "notify".into(),
             skipped_version: String::new(),
@@ -264,6 +269,7 @@ static CUR_CLIP: Lazy<Mutex<Option<Shortcut>>> = Lazy::new(|| Mutex::new(None));
 static CUR_NOTES: Lazy<Mutex<Option<Shortcut>>> = Lazy::new(|| Mutex::new(None));
 static CUR_SHOT: Lazy<Mutex<Option<Shortcut>>> = Lazy::new(|| Mutex::new(None));
 static CUR_COLLAGE: Lazy<Mutex<Option<Shortcut>>> = Lazy::new(|| Mutex::new(None));
+static CUR_HANG: Lazy<Mutex<Option<Shortcut>>> = Lazy::new(|| Mutex::new(None));
 fn now_ms() -> u128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -358,7 +364,8 @@ fn parse_shortcut(s: &str) -> Option<Shortcut> {
     ))
 }
 
-fn apply_hotkeys(app: &AppHandle, clip: &str, notes: &str, shot_key: &str, collage_key: &str) -> Result<(), String> {
+fn apply_hotkeys(app: &AppHandle, s: &Settings) -> Result<(), String> {
+    let (clip, notes) = (&s.hotkey_clip, &s.hotkey_notes);
     let scc = parse_shortcut(clip).ok_or_else(|| format!("无法识别快捷键：{clip}"))?;
     let scn = parse_shortcut(notes).ok_or_else(|| format!("无法识别快捷键：{notes}"))?;
     let gs = app.global_shortcut();
@@ -369,26 +376,22 @@ fn apply_hotkeys(app: &AppHandle, clip: &str, notes: &str, shot_key: &str, colla
         .map_err(|e| format!("快捷键可能已被占用：{notes}（{e}）"))?;
     *CUR_CLIP.lock().unwrap() = Some(scc);
     *CUR_NOTES.lock().unwrap() = Some(scn);
-    // Screenshot hotkey is optional and must never block the other two.
-    *CUR_SHOT.lock().unwrap() = None;
-    if !shot_key.trim().is_empty() {
-        match parse_shortcut(shot_key) {
-            Some(scs) => match gs.register(scs.clone()) {
-                Ok(_) => *CUR_SHOT.lock().unwrap() = Some(scs),
-                Err(e) => winx::dlog(&format!("screenshot hotkey {shot_key} unavailable: {e}")),
-            },
-            None => winx::dlog(&format!("screenshot hotkey {shot_key} not recognised")),
+    // The others are optional and must never block those two.
+    for (what, key, slot) in [
+        ("screenshot", &s.hotkey_shot, &CUR_SHOT),
+        ("collage", &s.hotkey_collage, &CUR_COLLAGE),
+        ("hang", &s.hotkey_hang, &CUR_HANG),
+    ] {
+        *slot.lock().unwrap() = None;
+        if key.trim().is_empty() {
+            continue;
         }
-    }
-    // Collage hotkey: optional too, unbound by default.
-    *CUR_COLLAGE.lock().unwrap() = None;
-    if !collage_key.trim().is_empty() {
-        match parse_shortcut(collage_key) {
+        match parse_shortcut(key) {
             Some(sc) => match gs.register(sc.clone()) {
-                Ok(_) => *CUR_COLLAGE.lock().unwrap() = Some(sc),
-                Err(e) => winx::dlog(&format!("collage hotkey {collage_key} unavailable: {e}")),
+                Ok(_) => *slot.lock().unwrap() = Some(sc),
+                Err(e) => winx::dlog(&format!("{what} hotkey {key} unavailable: {e}")),
             },
-            None => winx::dlog(&format!("collage hotkey {collage_key} not recognised")),
+            None => winx::dlog(&format!("{what} hotkey {key} not recognised")),
         }
     }
     Ok(())
@@ -498,6 +501,7 @@ fn apply_settings_to_state(s: &Settings) {
     st.line_display = s.line_display.clone();
     st.notes_split = s.notes_split;
     drop(st);
+    native::set_manual(s.clip_mode == "manual");
     privacy::set_rules(s.clip_skip_secret, &s.clip_ignore_apps);
     winx::set_drag_apps(&s.drag_apps);
 }
@@ -1761,16 +1765,41 @@ fn drag_file_stem(text: &str) -> String {
     out
 }
 
+/// The ＋ on the clipboard line (manual mode): a card for what is on the
+/// clipboard now. The page adds it. Err: "secret" | "none".
 #[tauri::command]
-fn toggle_monitor(app: AppHandle) -> bool {
-    let active = !native::toggle_paused();
-    refresh_tray(&app);
-    active
+async fn hang_clipboard() -> Result<serde_json::Value, String> {
+    native::hang().map_err(String::from)
 }
 
-#[tauri::command]
-fn monitor_active() -> bool {
-    !native::paused()
+/// The same from the hotkey or the tray: the line stays where it is, and a
+/// short message near the bottom of the screen says what happened.
+fn hang_quietly(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let en = tray_is_en(&SETTINGS.lock().unwrap().clone());
+        let l = |zh: &'static str, e: &'static str| if en { e } else { zh };
+        let msg = match native::hang() {
+            Ok(item) => {
+                let msg = match item["kind"].as_str() {
+                    Some("image") => l("已挂上绳：图片", "Hung on the line: picture"),
+                    Some("file") => l("已挂上绳：文件", "Hung on the line: files"),
+                    _ => l("已挂上绳：文字", "Hung on the line: text"),
+                };
+                let _ = app.emit("clip:add", item);
+                msg
+            }
+            Err("secret") => l(
+                "没有挂上：密码管理器把它标记为「请勿记录」",
+                "Not hung: a password manager marked it \u{201c}don't record\u{201d}",
+            ),
+            Err(_) => l(
+                "剪贴板里没有能挂的内容",
+                "Nothing on the clipboard to hang",
+            ),
+        };
+        flash::show(msg);
+    });
 }
 
 #[tauri::command]
@@ -1892,10 +1921,13 @@ fn commit_settings(app: &AppHandle, s: Settings) -> Result<String, String> {
     // Persist FIRST so a hotkey/autostart hiccup can never lose the user's
     // settings (theme, watched folders, etc.).
     save_settings(&app, &s)?;
-    *SETTINGS.lock().unwrap() = s.clone();
+    let old = std::mem::replace(&mut *SETTINGS.lock().unwrap(), s.clone());
     apply_settings_to_state(&s);
+    if old.clip_mode != s.clip_mode {
+        let _ = app.emit("clip:mode", &s.clip_mode);
+    }
     // Side effects are best-effort and must not fail the save.
-    let _ = apply_hotkeys(&app, &s.hotkey_clip, &s.hotkey_notes, &s.hotkey_shot, &s.hotkey_collage);
+    let _ = apply_hotkeys(&app, &s);
     apply_tray_icon(&app, &s.tray_icon);
     apply_tray_lang(&app, &s);
     request_sync(); // ropes for each screen, if that switch changed
@@ -3322,9 +3354,6 @@ static WATCH_INIT: Lazy<Mutex<HashSet<String>>> = Lazy::new(|| Mutex::new(HashSe
 fn start_folder_watch() {
     std::thread::spawn(|| loop {
         std::thread::sleep(std::time::Duration::from_millis(1500));
-        if native::paused() {
-            continue;
-        }
         let folders = SETTINGS.lock().unwrap().watch_folders.clone();
         for folder in folders {
             let first_time = !WATCH_INIT.lock().unwrap().contains(&folder);
@@ -3862,9 +3891,9 @@ fn tray_is_en(s: &Settings) -> bool {
 
 /// Tray-menu icons: one 16 px strip per theme from tools/make_menu_icons.py,
 /// in the order of that script's NAMES (keep the two lists in step).
-const TRAY_ICON_NAMES: [&str; 14] = [
+const TRAY_ICON_NAMES: [&str; 15] = [
     "clipboard", "note", "shot", "monitor", "collage", "notePlus", "pause", "play",
-    "edge", "edgeOff", "gear", "download", "restart", "power",
+    "edge", "edgeOff", "gear", "download", "restart", "power", "hang",
 ];
 
 static MENU_STRIPS: Lazy<Mutex<HashMap<bool, image::RgbaImage>>> = Lazy::new(|| Mutex::new(HashMap::new()));
@@ -3906,18 +3935,21 @@ fn tray_menu(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<tauri
     };
     // The two switches say what clicking them does now, with a matching
     // icon (a native check mark would take the icon's place).
-    let mon_paused = native::paused();
-    let hover_on = SETTINGS.lock().unwrap().hover_enabled;
+    let (manual, hover_on) = {
+        let s = SETTINGS.lock().unwrap();
+        (s.clip_mode == "manual", s.hover_enabled)
+    };
     let item_clip = item("clip", l("剪贴板绳", "Clipboard"), "clipboard")?;
     let item_notes = item("notes", l("便签绳", "Notes"), "note")?;
     let item_shot = item("shot", l("截图上绳", "Screenshot"), "shot")?;
     let item_desk = item("shotdesk", l("截取整个桌面", "Capture the whole desktop"), "monitor")?;
     let item_collage = item("collage", l("拼图", "Collage"), "collage")?;
     let item_new = item("newnote", l("新建便签", "New note"), "notePlus")?;
-    let item_mon = if mon_paused {
-        item("togglemon", l("恢复监控剪贴板", "Resume clipboard monitoring"), "play")?
+    let item_hang = item("hang", l("挂上剪贴板内容", "Hang the clipboard"), "hang")?;
+    let item_mode = if manual {
+        item("clipmode", l("改为自动上绳", "Hang copies automatically"), "play")?
     } else {
-        item("togglemon", l("暂停监控剪贴板", "Pause clipboard monitoring"), "pause")?
+        item("clipmode", l("改为手动上绳", "Hang copies by hand"), "pause")?
     };
     let item_hover = if hover_on {
         item("togglehover", l("暂停顶边呼出", "Pause top-edge summon"), "edgeOff")?
@@ -3928,12 +3960,13 @@ fn tray_menu(app: &AppHandle, en: bool) -> tauri::Result<tauri::menu::Menu<tauri
     let item_upd = item("update", l("检查更新", "Check for updates"), "download")?;
     let item_restart = item("restart", l("重启", "Restart"), "restart")?;
     let item_quit = item("quit", l("退出", "Quit"), "power")?;
-    MenuBuilder::new(app)
-        .items(&[&item_clip, &item_notes])
+    let mut menu = MenuBuilder::new(app).items(&[&item_clip, &item_notes]).separator();
+    if manual {
+        menu = menu.item(&item_hang);
+    }
+    menu.items(&[&item_shot, &item_desk, &item_collage, &item_new])
         .separator()
-        .items(&[&item_shot, &item_desk, &item_collage, &item_new])
-        .separator()
-        .items(&[&item_mon, &item_hover, &item_set])
+        .items(&[&item_mode, &item_hover, &item_set])
         .separator()
         .items(&[&item_upd, &item_restart, &item_quit])
         .build()
@@ -3946,7 +3979,12 @@ fn refresh_tray(app: &AppHandle) {
 }
 
 fn tray_tooltip(en: bool) -> &'static str {
-    if en { "ClipLine" } else { "ClipLine 晾衣绳" }
+    match (SETTINGS.lock().unwrap().clip_mode == "manual", en) {
+        (false, true) => "ClipLine",
+        (false, false) => "ClipLine 晾衣绳",
+        (true, true) => "ClipLine · copies hung by hand",
+        (true, false) => "ClipLine 晾衣绳 · 手动上绳",
+    }
 }
 
 /// Rebuild the tray menu after the language setting changes.
@@ -3974,10 +4012,27 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 let rope = drop_line(Deck::Notes, true);
                 emit_rope(rope, "ui:newnote", serde_json::json!({}));
             }
-            "togglemon" => {
-                let active = !native::toggle_paused();
-                let _ = app.emit("ui:monitor", active);
-                refresh_tray(app);
+            "hang" => hang_quietly(app),
+            // Same as "What you copy" in settings; kept across restarts.
+            "clipmode" => {
+                let s = {
+                    let mut s = SETTINGS.lock().unwrap();
+                    s.clip_mode = if s.clip_mode == "manual" { "auto" } else { "manual" }.into();
+                    s.clone()
+                };
+                let _ = save_settings(app, &s);
+                apply_settings_to_state(&s);
+                apply_tray_lang(app, &s);
+                let _ = app.emit("clip:mode", &s.clip_mode);
+                let l = |zh: &'static str, e: &'static str| if tray_is_en(&s) { e } else { zh };
+                flash::show(if s.clip_mode == "manual" {
+                    l(
+                        "手动上绳：复制的内容不再自动挂，要挂时点绳上的 ＋",
+                        "By hand: copies no longer hang by themselves; click ＋ on the line",
+                    )
+                } else {
+                    l("自动上绳：接下来复制的内容会挂上绳", "Automatic: what you copy next hangs on the line")
+                });
             }
             // Same switch as "Drop on top-edge hover" in settings; hotkeys
             // and the tray still work.
@@ -4484,7 +4539,10 @@ fn main() {
                         let is_notes = CUR_NOTES.lock().unwrap().as_ref() == Some(shortcut);
                         let is_shot = CUR_SHOT.lock().unwrap().as_ref() == Some(shortcut);
                         let is_collage = CUR_COLLAGE.lock().unwrap().as_ref() == Some(shortcut);
-                        if is_collage {
+                        let is_hang = CUR_HANG.lock().unwrap().as_ref() == Some(shortcut);
+                        if is_hang {
+                            hang_quietly(_app);
+                        } else if is_collage {
                             let a = _app.clone();
                             tauri::async_runtime::spawn(async move {
                                 let _ = open_collage(a, None).await;
@@ -4563,8 +4621,7 @@ fn main() {
             copy_image,
             copy_files,
             paste_text,
-            toggle_monitor,
-            monitor_active,
+            hang_clipboard,
             open_url,
             open_path,
             reveal_path,
@@ -4634,10 +4691,15 @@ fn main() {
             build_tray(&handle)?;
             warn_data_missing(&handle);
 
-            if apply_hotkeys(&handle, &settings.hotkey_clip, &settings.hotkey_notes, &settings.hotkey_shot, &settings.hotkey_collage).is_err() {
+            if apply_hotkeys(&handle, &settings).is_err() {
                 // Fall back to defaults if the saved hotkeys fail to register.
                 let d = Settings::default();
-                let _ = apply_hotkeys(&handle, &d.hotkey_clip, &d.hotkey_notes, &d.hotkey_shot, &settings.hotkey_collage);
+                let _ = apply_hotkeys(&handle, &Settings {
+                    hotkey_clip: d.hotkey_clip,
+                    hotkey_notes: d.hotkey_notes,
+                    hotkey_shot: d.hotkey_shot,
+                    ..settings.clone()
+                });
             }
 
             native::start_clipboard_watch(handle.clone());

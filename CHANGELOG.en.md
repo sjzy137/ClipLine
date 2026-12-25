@@ -2,6 +2,24 @@
 
 Newest first. This file is built into the app and is what Settings → About → "Update history" shows; the Chinese version is `CHANGELOG.md` — keep the two in step.
 
+## v1.24.0 · 2026-12-25
+
+### ✋ Hang by hand
+- Does the line fill up with things you only copied in passing? You can now switch the automatic part off and **choose what hangs**: Settings → Clipboard → What you copy → **By hand**, or "Hang copies by hand" in the tray menu. The default is still automatic; leave it and nothing changes.
+- By hand, copies don't hang by themselves and ClipLine doesn't read the clipboard. To keep something:
+  - drop the clipboard line and click the **＋** above it: the text, picture or files on the clipboard hang on the line;
+  - or use the "Hang the clipboard" hotkey (Settings → Invoke & hotkeys, unset by default) or the tray item of the same name. The line stays up and a short message appears near the bottom of the screen.
+- Files dragged to the top edge, `Ctrl+Alt+S` screenshots, OCR, QR codes, collages and watched folders are not affected.
+- "Pause clipboard monitoring" in the tray has become this switch. It used to go back to automatic on a restart; now it **stays as you set it**. Watched folders no longer stop with it.
+
+### 🧹 Take down all but favourites
+- Right-click a card on the clipboard line for **Take down all but favourites (N)**: clears every card that isn't a favourite, date stacks included, with 5 seconds to undo. With a filter or a search on, only the cards shown are taken down.
+- The first time the clipboard line drops after switching to by hand, it asks whether to take down the cards that hung by themselves.
+
+### 🔧 Also
+- Undo no longer loses cards hung in those few seconds.
+- Hanging the same picture again no longer leaves spare image files behind, and the file of a picture that is still pinned to the desktop is kept when its card is taken down, so the pin comes back after a restart.
+
 ## v1.23.0 · 2026-12-25
 
 ### 🖥️ Separate notes on each screen

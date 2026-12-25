@@ -116,7 +116,8 @@ const I18N = {
     takeNote: "完成，放进收纳袋", deleteNote: "删除（不进收纳袋）", deletedNote: "已删除", noteTidyTip: "把待办全部打勾的便签放进收纳袋", confirmDone: "钉住的便签，确认放进收纳袋？",
     all: "全部", text: "文字", link: "链接", color: "颜色", image: "图片", file: "文件",
     search: "搜索…", collage: "拼图…", collageN: "拼图（{n} 张）", collageBtn: "拼图 {n}", collageBtnTip: "把选中的 {n} 张图拼成一张（Ctrl+单击图片卡可多选，Esc 取消）", pickClear: "取消选择", copied: "已复制", copyAs: "复制 {v}", attAdd: "附图", attAddTip: "添加图片（也可以直接粘贴截图，或把图片拖进来）", attChip: "附图：单击查看", attOpen: "单击放大", attRemove: "去掉这张图", attFull: "一张便签最多 {n} 张图", attFail: "附图失败：", editText: "编辑文字", annotate: "标注", ocr: "识别文字（OCR）", ocrRunning: "正在识别文字…", ocrFail: "识别失败：", ocrNone: "没有识别到文字", ocrDone: "已识别 {n}，已复制，可在这里修改", again: "ClipLine 已在运行", qrRead: "识别二维码", qrFail: "识别二维码失败：", cntZi: "{n} 字", cntWord: "{n} 词", shotTip: "截图上绳", favMore: "其余收藏", favZone: "左边是收藏区", g3: "三日内", g7: "一周内", gOld: "更早", cards: "张", total: "共", groupOpen: "展开这一叠", groupHint: "单击复制 · 拖出 · 双击编辑/打开 · 右键更多", takeAll: "全部取下", tookN: "已取下 {n} 张", undo: "撤销", favKeep: "收藏的卡片请先取消收藏", tidy: "整理", tidyTip: "取下原文件已不在的卡片", tidied: "已取下 {n} 张失效卡片", foldTip: "按日期折叠：今天散挂，更早的折成「三日内 / 一周内 / 更早」", foldOnT: "已按日期折叠", foldLabel: "按日期", swapHere: "松手对调", toScreen: "移到另一块屏", toScreenN: "移到屏幕 {n}", movedTo: "已移到屏幕 {n}", bagAt: "收纳袋挂在", bagMain: "主屏", bagScreen: "屏幕 {n}", bagAll: "每块屏都挂", pinTip: "固定绳子：不会自动收起，别的窗口可以盖住它", pinTipOn: "已固定，点一下取消固定", pinOnT: "已固定：不会自动收起；被窗口盖住时，碰一下顶边就浮上来", pinOffT: "已取消固定，鼠标移开就收起", freeLabel: "自由摆放", freeTip: "自由摆放：按住夹子左右滑，松手停在哪就定在哪；关掉则居中排列", freeOnT: "自由摆放：按住夹子左右滑，停在哪就定在哪", freeOffT: "已改回居中排列，摆过的位置还记着", dragFree: "按住夹子左右滑，松手就定在那里", dragFreePull: "按住夹子：左右滑，松手就定在那里；往下拉钉到桌面", foldOffT: "已全部散挂", moved: "已移动，卡片已取下", stackOpen: "展开这一叠", stackTitle: "这一叠共 {n} 个文件", stackSplit: "拆成单张", stackHint: "单击复制 · 拖出单个文件 · 双击打开", missing: "原文件已不在（被移动或删除了）", already: "已在绳上，已移到最前", pasteBack: "粘贴到当前应用", savedEdit: "已保存修改", dragFail: "拖出失败: ", catchHint: "松手挂上绳", editorPhClip: "编辑这段文字…", savedTo: "已保存到桌面", hung: "已挂上绳",
-    emptyClip: "绳上还空着 — 复制点什么试试",
+    emptyClip: "绳上还空着 — 复制点什么试试", emptyClipHand: "绳上还空着 — 复制后点上方的 + 挂上来",
+    plusHang: "把剪贴板里现在的内容挂上来（文字、图片、文件都行）", hangNone: "剪贴板里没有能挂的内容", hangSecret: "没有挂上：密码管理器把它标记为「请勿记录」", takeRest: "取下未收藏的（{n}）", handAsk: "已改为手动上绳。绳上还有 {n} 张没收藏的，要取下吗？", handTake: "取下", handKeep: "留着",
     emptyNotes: "绳上还没有便签 — 点上方的 + 写一张",
     plus: "新建便签", gear: "设置", prev: "上一屏", next: "下一屏", pinOnly: "只看收藏（钉住）的卡片",
     take: "取下", preview: "预览", edit: "编辑", confirmTake: "确认取下钉住的卡？", dragSort: "按住夹子左右拖动排序", dragSortPull: "按住夹子：左右拖动排序，往下拉钉到桌面", dragPull: "按住夹子往下拉，钉到桌面", pullPin: "松手钉到桌面", deskPin: "钉到桌面", deskOn: "已钉在桌面", deskShow: "显示桌面上的这张", deskNo: "文件卡不能钉到桌面", deskFail: "钉到桌面失败: ", takeDelete: "取下（删除原文件）", confirmTrash: "将 {n} 个原文件移到回收站，并从绳上取下？", toTrash: "移到回收站", trashed: "已移到回收站", trashFail: "删除失败: ",
@@ -163,7 +164,8 @@ const I18N = {
     basketTip: "Done bag: finished notes", bagCap: "DONE", basketTitle: "Finished notes", basketEmpty: "The bag is empty.\nClick ✕ on a note (or Tidy) and finished notes go in here, counted by month.", monthDone: "This month: ", statN: "{n} notes", statK: "{k} items", putBack: "↩ Put back", delOne: "Delete", clearBasket: "Empty the bag", clearAsk: "Sure?", keepDays: "Kept {n} days", keepForever: "Kept forever", keepTip: "Click to change how long the bag keeps notes", keepPick: "Keep:", keepForeverOpt: "Forever", keepPurge: "Remove {n}?", keepSet: "Now kept {n} days", keepSetForever: "Now kept forever", keepPurged: "; removed {n}", copyNote: "Copy text", toBasket: "Put in the bag", toBasketN: "Put {n} in the bag", restored: "Put back on the line", doneOn: "Done {d}",
     takeNote: "Done — into the bag", deleteNote: "Delete (skip the bag)", deletedNote: "Deleted", noteTidyTip: "Put notes whose to-dos are all ticked into the bag", confirmDone: "Pinned note — put it in the bag?",
     search: "Search…", collage: "Collage…", collageN: "Collage ({n} pictures)", collageBtn: "Collage {n}", collageBtnTip: "Lay the {n} selected pictures out as one (Ctrl+click picture cards to select, Esc to clear)", pickClear: "Clear selection", copied: "Copied", copyAs: "Copy {v}", attAdd: "Picture", attAddTip: "Add pictures (or paste a screenshot, or drop pictures here)", attChip: "Pictures — click to view", attOpen: "Click to enlarge", attRemove: "Remove this picture", attFull: "Up to {n} pictures per note", attFail: "Couldn't attach the picture: ", editText: "Edit text", annotate: "Annotate", ocr: "Recognise text (OCR)", ocrRunning: "Recognising text…", ocrFail: "OCR failed: ", ocrNone: "No text found", ocrDone: "Recognised {n} — copied; edit here if needed", again: "ClipLine is already running", qrRead: "Read QR code", qrFail: "Couldn't read the QR code: ", cntZi: "{n} CJK characters", cntWord: "{n} words", shotTip: "Screenshot to the line", favMore: "More favourites", favZone: "Favourites are on the left", g3: "Last 3 days", g7: "This week", gOld: "Older", cards: "", total: "Total", groupOpen: "Open this stack", groupHint: "Click to copy · drag out · double-click to edit/open · right-click for more", takeAll: "Take all down", tookN: "Took down {n}", undo: "Undo", favKeep: "Remove it from favourites first", tidy: "Tidy", tidyTip: "Take down cards whose files are gone", tidied: "Took down {n} broken card(s)", foldTip: "Fold by date: today loose, older folded into stacks", foldOnT: "Folded by date", foldLabel: "By date", swapHere: "Release to swap", toScreen: "Move to the other screen", toScreenN: "Move to screen {n}", movedTo: "Moved to screen {n}", bagAt: "The bag hangs on", bagMain: "Primary screen", bagScreen: "Screen {n}", bagAll: "Every screen", pinTip: "Pin the line: it stays down, and other windows may cover it", pinTipOn: "Pinned — click to unpin", pinOnT: "Pinned: it stays down. When windows cover it, touch the top edge to lift it", pinOffT: "Unpinned: rolls up when the pointer leaves", freeLabel: "Free", freeTip: "Free placement: hold the clip and slide, the note stays where you let go; off = centred", freeOnT: "Free placement: hold the clip and slide a note anywhere", freeOffT: "Centred again; the places you chose are remembered", dragFree: "Hold the clip and slide; it stays where you let go", dragFreePull: "Hold the clip: slide it anywhere, pull down to pin it to the desktop", foldOffT: "All cards loose", moved: "Moved — card taken down", stackOpen: "Open this stack", stackTitle: "{n} files in this stack", stackSplit: "Split into cards", stackHint: "Click to copy · drag one out · double-click to open", missing: "The original file is gone (moved or deleted)", already: "Already on the line — moved to front", pasteBack: "Paste into the current app", savedEdit: "Changes saved", dragFail: "Drag failed: ", catchHint: "Release to hang it", editorPhClip: "Edit this text…", savedTo: "Saved to Desktop", hung: "Hung on the line",
-    emptyClip: "The line is empty — copy something",
+    emptyClip: "The line is empty — copy something", emptyClipHand: "The line is empty — copy something, then click + above to hang it",
+    plusHang: "Hang what is on the clipboard now (text, picture or files)", hangNone: "Nothing on the clipboard to hang", hangSecret: "Not hung: a password manager marked it “don't record”", takeRest: "Take down all but favourites ({n})", handAsk: "Copies are now hung by hand. Take down the {n} card(s) that aren't favourites?", handTake: "Take down", handKeep: "Keep",
     emptyNotes: "No notes yet — click + above to write one",
     plus: "New note", gear: "Settings", prev: "Previous", next: "Next", pinOnly: "Favourites (pinned) only",
     take: "Remove", preview: "Preview", edit: "Edit", confirmTake: "Remove pinned card?", dragSort: "Hold the clip and slide to reorder", dragSortPull: "Hold the clip: slide to reorder, pull down to pin it to the desktop", dragPull: "Hold the clip and pull down to pin it to the desktop", pullPin: "Let go to pin to the desktop", deskPin: "Pin to desktop", deskOn: "Pinned to the desktop", deskShow: "Show it on the desktop", deskNo: "File cards can't be pinned to the desktop", deskFail: "Couldn't pin: ", takeDelete: "Remove & delete original", confirmTrash: "Move {n} original file(s) to the Recycle Bin and take the card down?", toTrash: "Move to Recycle Bin", trashed: "Moved to Recycle Bin", trashFail: "Delete failed: ",
@@ -453,20 +455,30 @@ function clipSig(it) {
 function normPaths(list) {
   return (list || []).map((p) => String(p).trim().replace(/[\\/]+$/, "").replace(/\//g, "\\").toLowerCase()).sort().join("|");
 }
-function addClip(item) {
+/* The same picture hung again comes with a file of its own: the earlier card's
+ * file has no use any more, unless a window on the desktop shows it. */
+function dropOldImage(old, item) {
+  if (old.path && item.path && old.path !== item.path) deleteImage(old.path);
+}
+function deleteImage(path) {
+  if (state.desk.some((d) => d.spec && d.spec.path === path)) return;
+  invoke("delete_file", { path }).catch(() => {});
+}
+function addClip(item, byHand) {
   if (item.kind === "text") item.vis = classify(item.text || "");
   else if (item.kind === "image") item.vis = "image";
   else if (item.kind === "file") item.vis = "file";
   // Same content already on the line → drop the old one and re-hang at front.
   const sig = clipSig(item);
   const idx = state.clips.findIndex((c) => clipSig(c) === sig);
-  if (idx >= 0) { item.pinned = state.clips[idx].pinned || false; if (state.clips[idx].note && !item.note) item.note = state.clips[idx].note; state.clips.splice(idx, 1); }
+  if (idx >= 0) { dropOldImage(state.clips[idx], item); item.pinned = state.clips[idx].pinned || false; if (state.clips[idx].note && !item.note) item.note = state.clips[idx].note; state.clips.splice(idx, 1); }
   else { item.pinned = false; }
   state.clips.unshift(item);
   cleanup(); save();
   if (ui.deck === "clipboard" && !stage.classList.contains("up")) {
-    // A pinned line is in view all day: only the new card drops in.
-    const quiet = isPinned();
+    // A pinned line is in view all day, and ＋ is clicked with the line in
+    // view: only the new card drops in.
+    const quiet = isPinned() || byHand;
     if (quiet) ui.noAnim = true;
     render();
     if (quiet) { const el = document.querySelector(`#cards .card[data-id="${CSS.escape(item.id)}"]`); if (el) el.classList.add("fresh"); }
@@ -884,7 +896,7 @@ function renderClips() {
   cardsEl.classList.toggle("no-anim", !!ui.noAnim);
   ui.noAnim = false;
   if (list.length === 0) {
-    const e = document.createElement("div"); e.className = "empty"; e.textContent = t("emptyClip"); cardsEl.appendChild(e);
+    const e = document.createElement("div"); e.className = "empty"; e.textContent = t(handMode() && !state.clips.length ? "emptyClipHand" : "emptyClip"); cardsEl.appendChild(e);
   }
   entries.forEach((e, i) => {
     if (e.kind === "knot") {
@@ -998,6 +1010,7 @@ function buildGroupCard(g) {
     const ctx = $("ctx"); ctx.innerHTML = ""; ctx.classList.remove("remind", "tp"); ctx.onkeydown = null;
     ctx.appendChild(menuItem("layers", t("groupOpen"), () => openGroup(g, card)));
     if (!g.fav) ctx.appendChild(menuItem("take", t("takeAll"), () => removeItems(g.items.slice(), t("tookN")), true));
+    addTakeRest(ctx);
     ctx.hidden = false; refreshModal();
     ctx.style.left = ctxX(e.clientX) + "px";
     ctx.style.top = ctxY(e.clientY, ctx.offsetHeight || 80, 0) + "px";
@@ -1075,29 +1088,86 @@ function buildTile(item) {
   return d;
 }
 
+/* "Take down all but favourites": what the line shows now, folded stacks
+ * included; with a filter or a search on, only what that shows. */
+function addTakeRest(ctx) {
+  const rest = visibleList().filter((c) => !c.pinned);
+  if (rest.length > 1) ctx.appendChild(menuItem("takeRest", t("takeRest").replace("{n}", rest.length), () => { closeStack(); removeItems(rest, t("tookN")); }, true));
+}
+
 /* remove several cards with an Undo (image cache files are deleted only once Undo expires) */
 function removeItems(items, msgTpl) {
   const ids = new Set(items.map((x) => x.id));
   const snapshot = state.clips.slice();
   state.clips = state.clips.filter((c) => !ids.has(c.id));
   save(); render();
-  let undone = false;
-  toastAction(msgTpl.replace("{n}", items.length), t("undo"), () => { undone = true; state.clips = snapshot; save(); render(); }, 5000, () => {
-    if (undone) return;
-    items.forEach((it) => { if (it.path) invoke("delete_file", { path: it.path }).catch(() => {}); });
-  });
+  toastAsk(msgTpl.replace("{n}", items.length), [[t("undo"), () => {
+    // Put them back; keep what was hung in the meantime.
+    const had = new Set(snapshot.map((c) => c.id)), fresh = state.clips.filter((c) => !had.has(c.id)), sigs = new Set(fresh.map(clipSig));
+    state.clips = fresh.concat(snapshot.filter((c) => !sigs.has(clipSig(c))));
+    save(); render();
+  }]], 5000, () => items.forEach((it) => { if (it.path) deleteImage(it.path); }));
 }
-let toastActTimer = null;
-function toastAction(msg, label, onAction, ms, onExpire) {
+/* A toast with buttons ([[label, fn], …]). `onExpire` runs when it goes away
+ * without a click: its time is up, or another toast takes its place. */
+let toastActTimer = null, toastExpire = null;
+function toastAsk(msg, buttons, ms, onExpire) {
+  endToastAsk();
   const el = $("toast");
   el.innerHTML = ""; el.appendChild(document.createTextNode(msg + "  "));
-  const b = document.createElement("button"); b.className = "toast-act"; b.textContent = label;
-  let fired = false;
-  b.onclick = () => { if (fired) return; fired = true; onAction(); el.classList.remove("show", "act"); };
-  el.appendChild(b);
+  buttons.forEach(([label, fn]) => {
+    const b = document.createElement("button"); b.className = "toast-act"; b.textContent = label;
+    b.onclick = () => { if (!el.classList.contains("act")) return; toastExpire = null; endToastAsk(); el.classList.remove("show"); if (fn) fn(); };
+    el.appendChild(b);
+  });
   el.classList.add("show", "act");
-  clearTimeout(toastTimer); clearTimeout(toastActTimer);
-  toastActTimer = setTimeout(() => { el.classList.remove("show", "act"); if (!fired && onExpire) onExpire(); }, ms);
+  clearTimeout(toastTimer);
+  toastExpire = onExpire || null;
+  toastActTimer = setTimeout(() => { el.classList.remove("show"); endToastAsk(); }, ms);
+}
+function toastAction(msg, label, onAction, ms, onExpire) { toastAsk(msg, [[label, onAction]], ms, onExpire); }
+function endToastAsk() {
+  clearTimeout(toastActTimer); $("toast").classList.remove("act");
+  const f = toastExpire; toastExpire = null;
+  if (f) f();
+}
+
+/* ---------- hanging by hand (setting clip_mode = manual) ----------
+ * Copies no longer hang by themselves; the ＋ on the clipboard line (or the
+ * hotkey, or the tray) hangs what is on the clipboard at that moment. */
+function handMode() { return cfg.clip_mode === "manual"; }
+let hanging = false;
+async function hangClipboard() {
+  if (hanging) return;
+  hanging = true;
+  try {
+    const item = await invoke("hang_clipboard");
+    const again = state.clips.some((c) => clipSig(c) === clipSig(item));
+    ui.page = 0;
+    addClip(item, true);
+    toast(t(again ? "already" : "hung"));
+  } catch (e) { toast(t(String(e) === "secret" ? "hangSecret" : "hangNone")); }
+  hanging = false;
+}
+/* Just switched to manual: the cards that hung by themselves are still there.
+ * Ask once, the next time the clipboard line is in view — not at the switch
+ * itself, which may be made because someone else is looking at the screen. */
+let handAsk = false;
+function onClipMode(mode) {
+  const was = handMode();
+  cfg.clip_mode = mode;
+  syncHand();
+  handAsk = handMode() && (handAsk || !was);
+  if (stage.classList.contains("up")) return;
+  render(); maybeHandAsk();
+}
+function syncHand() { stage.classList.toggle("by-hand", handMode()); $("plus").title = t(ui.deck === "clipboard" ? "plusHang" : "plus"); }
+function maybeHandAsk() {
+  if (!handAsk || ui.deck !== "clipboard" || stage.classList.contains("up")) return;
+  handAsk = false;
+  const rest = () => state.clips.filter((c) => !c.pinned);
+  if (!rest().length) return;
+  toastAsk(t("handAsk").replace("{n}", rest().length), [[t("handTake"), () => { const r = rest(); if (r.length) removeItems(r, t("tookN")); }], [t("handKeep"), null]], 15000);
 }
 
 /* ---------- 整理: take down cards whose original files are gone ---------- */
@@ -2198,7 +2268,7 @@ function confirmTrash(e, item) {
 }
 function removeItem(item, isNote) {
   if (isNote) { toBasket([item]); return; }
-  else { state.clips = state.clips.filter((c) => c.id !== item.id); if (item.path) invoke("delete_file", { path: item.path }).catch(()=>{}); }
+  else { state.clips = state.clips.filter((c) => c.id !== item.id); if (item.path) deleteImage(item.path); }
   save(); render();
 }
 
@@ -2269,6 +2339,7 @@ function showCtx(e, item, isNote) {
   if (canDesk(item, isNote)) add("pin", isNote && onDesk(item.id) ? t("deskShow") : t("deskPin"), () => pinToDesk(item, isNote, false));
   sep();
   add(isNote ? "bag" : "take", isNote ? t("takeNote") : t("take"), () => removeItem(item, isNote));
+  if (!isNote) addTakeRest(ctx);
   if (isNote) add("trash", t("deleteNote"), () => deleteNotes([item]), true);
   if (!isNote && item.vis === "file" && (item.files || []).length) add("trash", t("takeDelete"), () => confirmTrash(e, item), true);
 
@@ -2923,7 +2994,7 @@ setInterval(() => {
 
 /* ---------- toast ---------- */
 let toastTimer = null;
-function toast(msg) { const el = $("toast"); clearTimeout(toastActTimer); el.classList.remove("act"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1800); }
+function toast(msg) { const el = $("toast"); endToastAsk(); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1800); }
 
 /* ---------- util ---------- */
 function escapeHtml(s) { return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -3117,7 +3188,7 @@ function saveSettings() {
 /* ---------- apply language to static chrome ---------- */
 function applyLang() {
   $("searchInput").placeholder = t("search");
-  $("plus").title = t("plus");
+  syncHand();
   $("gear").title = t("gear");
   $("prev").title = t("prev");
   $("next").title = t("nextPage");
@@ -3196,7 +3267,7 @@ function setDeck(deck, fromRust) {
   ui.deck = deck; ui.page = 0;
   stage.classList.toggle("deck-notes", deck === "notes");
   stage.classList.toggle("deck-clipboard", deck === "clipboard");
-  syncPin();
+  syncHand(); syncPin();
 }
 function onDrop(deck, again) {
   if (again && deck === ui.deck && !stage.classList.contains("up")) {
@@ -3205,7 +3276,7 @@ function onDrop(deck, again) {
     tallOn = false; document.documentElement.classList.remove("tall"); refreshModal();
     return;
   }
-  pathInfoCache.clear(); noteScroll.clear(); cleanup(); pinDay = startOfToday(); setDeck(deck, true); stage.classList.remove("up"); render();
+  pathInfoCache.clear(); noteScroll.clear(); cleanup(); pinDay = startOfToday(); setDeck(deck, true); stage.classList.remove("up"); render(); maybeHandAsk();
   // Rust put the normal height back when it dropped the line; stretch again if an overlay is still open.
   tallOn = false; document.documentElement.classList.remove("tall"); refreshModal();
 }
@@ -3316,7 +3387,7 @@ $("setClose").addEventListener("click", closeSettings);
 $("editorClose").addEventListener("click", closeEditor);
 $("editorSave").addEventListener("click", closeEditor);
 $("attAdd").addEventListener("click", (e) => { e.stopPropagation(); pickAtt(); });
-$("plus").addEventListener("click", newNote);
+$("plus").addEventListener("click", () => (ui.deck === "clipboard" ? hangClipboard() : newNote()));
 $("gear").addEventListener("click", () => { invoke("rollup_soft").catch(() => {}); invoke("open_settings").catch(() => {}); });
 $("bell").addEventListener("click", (e) => { e.stopPropagation(); if (editing) showReminderPanel(e, editing, () => { $("bellText").textContent = editing.remindAt ? fmtWhen(editing.remindAt) : t("remind"); }); });
 $("prev").addEventListener("click", () => { ui.page--; render(); });
@@ -3449,6 +3520,7 @@ async function wire() {
   // The rest concerns the clipboard, the saved data and the pins: only the
   // main window listens.
   await listen("clip:add", (ev) => addClip(ev.payload));
+  await listen("clip:mode", (ev) => onClipMode(ev.payload));
   await listen("line:catch", mine(() => startCatch()));
   await listen("ocr:done", (ev) => onOcrDone(ev.payload));
   await listen("qr:done", (ev) => onQrDone(ev.payload));

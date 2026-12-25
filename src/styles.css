@@ -152,7 +152,8 @@ html, body {
 @keyframes flash { 0%{opacity:0; transform:translate(-50%,4px);} 25%{opacity:1; transform:translate(-50%,0);} 75%{opacity:1;} 100%{opacity:0;} }
 
 /* ---------- notes ---------- */
-#stage.deck-clipboard #plus { display: none; }
+/* On the clipboard line only when copies are hung by hand. */
+#stage.deck-clipboard:not(.by-hand) #plus { display: none; }
 .card.note { width: var(--note-w); }
 .card.note .card-body { background: var(--note-bg, #fff); }
 .note-inner { padding: 12px 14px; height: 228px; display: flex; flex-direction: column; }
@@ -553,6 +554,7 @@ html, body {
 #toast.act { pointer-events: auto; }
 .toast-act { border: none; background: transparent; color: var(--clay-soft); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0 2px; }
 .toast-act:hover { text-decoration: underline; }
+.toast-act + .toast-act { margin-left: 14px; }
 
 .tray-sw img { border-radius: 7px; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); }
 .tray-sw.on img { box-shadow: 0 0 0 2px var(--ink); }
