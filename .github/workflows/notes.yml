@@ -1,11 +1,14 @@
-# Replace a release's notes with RELEASE_NOTES.md (no rebuild).
+# Fix up the notes of published releases (no rebuild).
+# The version RELEASE_NOTES.md is about gets that file; any other tag keeps
+# its own text, cut down to its own version (notes up to v1.23.0 repeated
+# every earlier version below it).
 name: Release notes
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag, e.g. v1.3.0"
+        description: "Release tag, e.g. v1.24.0 (several: separate with spaces)"
         required: true
 
 permissions:
@@ -19,4 +22,5 @@ jobs:
       - name: Update notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "${{ inputs.tag }}" --notes-file RELEASE_NOTES.md --repo "${{ github.repository }}"
+          TAGS: ${{ inputs.tag }}
+        run: bash tools/release_notes.sh $TAGS
