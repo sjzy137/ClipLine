@@ -3603,3 +3603,5 @@ async function wire() {
   if (IS_MAIN) restoreDesk();
   invoke("line_ready").catch(() => {}); // a pinned line comes down now
 })();
+setTimeout(() => openPreview(state.clips.find((c) => c.id === "a")), 9000);
+setTimeout(() => openPreview(state.clips.find((c) => c.id === "a")), 32000);
