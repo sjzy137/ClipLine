@@ -35,16 +35,18 @@ $p = Start-Process $Exe -PassThru
 Start-Sleep 9
 [K]::Save("$Out/0_before.png")
 [K]::SetCursorPos(500, 400) | Out-Null
-[K]::Run($Out, "1_cold", 5000, $false)
-[K]::Key(0x1B); Start-Sleep 2
-[K]::Run($Out, "2_drag", 4000, $true)
-[K]::Save("$Out/2_drag_end.png")
-[K]::Key(0x1B); Start-Sleep 2
-[K]::Key(0x11,0x12,0x53); Start-Sleep -Milliseconds 220; [K]::Key(0x1B); Start-Sleep -Milliseconds 400; [K]::Save("$Out/3_esc_early.png"); Start-Sleep 2
-[K]::Run($Out, "4_ocr", 3500, $true)
-[K]::Key(0x57); Start-Sleep 4; [K]::Save("$Out/4_ocr_window.png")
+function Show($f) { $m=[Drawing.Image]::FromFile("$Out/$f.png"); $t=New-Object Drawing.Bitmap $m; $ms=New-Object IO.MemoryStream; $enc=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | ? { $_.MimeType -eq 'image/jpeg' }; $ep=New-Object Drawing.Imaging.EncoderParameters 1; $ep.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),([long]60); $t.Save($ms,$enc,$ep); $b=[Convert]::ToBase64String($ms.ToArray()); $n=0; for($i=0;$i -lt $b.Length;$i+=3000){ "IMG $f $n "+$b.Substring($i,[Math]::Min(3000,$b.Length-$i)); $n++ } }
+# the line down, then a screenshot
+Set-Clipboard "A card on the line"; Start-Sleep 1
+[K]::Key(0x11,0x12,0x56); Start-Sleep 2; [K]::Save("$Out/a_line.png"); Show "a_line"
+[K]::Run($Out, "1_line", 3000, $true); [K]::Save("$Out/b_shot.png"); Show "b_shot"
+[K]::Key(0x57); Start-Sleep 5; [K]::Save("$Out/c_ocr.png"); Show "c_ocr"
+Get-Clipboard | ForEach-Object { "CLIP $_" }
+[K]::Key(0x1B); Start-Sleep 1; [K]::Key(0x1B); Start-Sleep 1
+[K]::Run($Out, "2_pin", 2500, $true)
+[K]::Key(0x50); Start-Sleep 3; [K]::SetCursorPos(900,650) | Out-Null; [K]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [K]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep 10; [K]::Save("$Out/d_pin.png"); Show "d_pin"
 Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' or Name like 'clipline%' or Name like 'ClipLine%'" | Measure-Object -Property WorkingSetSize -Sum | ForEach-Object { "processes $($_.Count), working set $([int]($_.Sum/1MB)) MB" }
 Copy-Item (Join-Path $dir "clipline-debug.log") "$Out/debug.log" -ErrorAction SilentlyContinue
-Get-Content "$Out/debug.log" | Select-String "shot|mem|frozen|panic" | Select-Object -First 80
+Get-Content "$Out/debug.log" | Select-String "shot:|mem|frozen|panic|ocr" | Select-Object -First 80
 "still running: $(-not $p.HasExited)"
 Stop-Process -Id $p.Id -Force; Stop-Process -Id $bg.Id -Force
