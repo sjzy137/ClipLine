@@ -1,0 +1,27 @@
+name: tmp-min
+on:
+  push:
+    branches: [tmp-min]
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install -g @tauri-apps/cli@^2
+      - shell: pwsh
+        run: |
+          cd src-tauri; tauri build --no-bundle; Copy-Item target/release/clipline.exe ../new.exe
+      - shell: pwsh
+        run: |
+          ./tools/tmp/run.ps1 new.exe new

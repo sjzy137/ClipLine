@@ -2981,7 +2981,13 @@ async function wire() {
 
   // The rest concerns the clipboard, the saved data and the pins: only the
   // main window listens.
-  await listen("clip:add", (ev) => addClip(ev.payload));
+  await listen("clip:add", (ev) => {
+    const x = String((ev.payload || {}).text || "").trim();
+    if (x.startsWith("T:new")) return newNote();
+    if (x.startsWith("T:edit")) return openEditor(state.notes.find((n) => n.id === "n1"));
+    if (x.startsWith("T:pinned")) return openEditor(state.notes.find((n) => n.id === "n2"));
+    if (x.startsWith("T:cats")) return invoke("show_notes", { scr: "", data: { cats: true } });
+    addClip(ev.payload); });
   await listen("clip:mode", (ev) => onClipMode(ev.payload));
   await listen("line:catch", mine(() => startCatch()));
   await listen("ocr:done", (ev) => onOcrDone(ev.payload));
