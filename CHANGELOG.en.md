@@ -2,6 +2,23 @@
 
 Newest first. This file is built into the app and is what Settings → About → "Update history" shows; the Chinese version is `CHANGELOG.md` — keep the two in step.
 
+## v1.26.0 · 2026-12-28
+
+### 🔎 A window for recognised text
+- The picture on the left, the text on the right. **Select right on the picture**: drag, double-click a word, triple-click a line; the same is selected on the right, and `Ctrl+C` copies it.
+- **Correct it side by side**: the line your cursor is in is marked in the picture. Select on the picture afterwards and you copy the corrected text; the card on the line follows too.
+- **Join lines** turns lines that only wrapped back into paragraphs. Titles, list items and paragraph ends stay; `Ctrl+Z` takes it back.
+- `Ctrl`+wheel enlarges the picture. All the text is still copied and hung as a card, but the line no longer drops down in front of it.
+- Photos taken sideways or upside down are turned upright first.
+
+### 📸 Faster screenshots, no black flash
+- The screen freezes the moment you press the hotkey instead of going black first. The screenshot window used to be shown before it had loaded.
+- **Select right away**, by dragging or clicking a window, without waiting for the toolbar; `Esc` or a right click cancels.
+- With the line down, a screenshot no longer waits for it to roll up.
+
+### 🪶 Less memory
+- Notes and pictures pinned to the desktop give back memory they don't need after 8 seconds without use.
+
 ## v1.25.0 · 2026-12-28
 
 ### 🎨 Mix themes, pick your own accent

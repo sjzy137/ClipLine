@@ -9,6 +9,11 @@
   - `privacy.rs`：不记录的复制。`marked_secret`：剪贴板上有 `ExcludeClipboardContentFromMonitorProcessing` / `Clipboard Viewer Ignore`，或 `CanIncludeInClipboardHistory` = 0（密码管理器会放），设置 `clip_skip_secret`。`blocked_app`：设置 `clip_ignore_apps`（每行一个）和来源窗口（前台窗口 + 剪贴板所有者；所有者是本进程时不拦）的进程名、exe 的 FileDescription / ProductName、窗口标题比对——`matches` 是纯字符串逻辑，带单元测试；标题只认整句或「 - 应用名」这种位置，免得「微信」拦掉「微信公众平台 - Chrome」。`running_apps` 给设置页的「从打开的窗口中添加」。规则由 `apply_settings_to_state` 推给 `set_rules`。
   - `winx.rs`：低级鼠标钩子、自研 OLE 拖出（文字卡：资源管理器得到文件 / 其它应用得到文字；文件卡：shell 数据对象）、自研拖入目标（替代 wry 失效的那个）、资源管理器选中项兜底、诊断日志 `dlog`。
   - `shot.rs`：GDI 截全虚拟屏、Windows 自带 OCR（Windows.Media.Ocr）。截屏前先用 `window_rects` 记下可见顶层窗口（`EnumWindows` 的 z 序，前面的在前；跳过最小化、cloaked、点击穿透的窗口和桌面 Progman/WorkerW；矩形取 DWM 的 `EXTENDED_FRAME_BOUNDS`，不含阴影），存进 `Capture.wins`。截图界面**每块显示器一个窗口**（标签 `shot-0`、`shot-1`…，`SHOT_MONS` 记着每个窗口在整张截图里的区域 `[x,y,w,h]`；`close_shot` 一次关掉全部，任何一个被关掉也会连带全关）。`get_shot_region` / `get_shot_image` / `get_shot_windows` 都按调用窗口的标签取自己那一块；`get_shot_windows` 把窗口矩形换成这块屏的坐标、末尾补上这块屏本身，供选区吸附；页面调 `shot_patch` / `finish_shot` 时加上区域偏移换回整张截图的坐标。各屏之间用 `shot:sync` 事件同步：开始框选时通知别的屏取消选区，取色模式也一起开关；鼠标移进哪块屏就 `shot_focus` 把键盘焦点给它。`shot_patch` 给取色放大镜返回原始像素（背景图是 JPEG，颜色不准，取色一律问 Rust）；`finish_color` 复制 `#RRGGBB` 并发一张文字卡（前端 `classify` 认成颜色卡）。
+  - `freeze.rs`（v1.26.0）：**定格画面**。以前截图窗口一建好就显示，页面和背景图都还没到，屏幕先黑一下。现在截完屏立刻用一扇原生窗口（GDI，铺满整个虚拟桌面，自己的线程）把画面盖上去，截图 WebView 在它**下面**加载，画好了再撤掉。
+    - 顺序（`open_shot`）：`hide_for_shot`（绳子用 `cloak` 立即隐身，收起动画在看不见的地方走完，`put_away` / `wake` 解除；只有从托盘菜单来的才等 280 ms）→ 截屏，像素一到手就 `freeze::show` → 各屏背景 JPEG 并行编码（`SHOT_JPEG`）→ 建窗口，`cloak` 之后才 `show` / `set_focus`（这两步会把窗口提到最前，那时它还是黑的）→ 主线程上 `raise` 再解除 `cloak`。
+    - 交接：页面背景图解码完调 `shot_handover`，等**所有屏**的页面都到、而且手上没有正在拖的选区，才返回鼠标位置和已选的区域（`Early::take`，之后的点击不算）；页面照着画一遍再调 `shot_painted`，全部画完才 `freeze::hide`。
+    - 用户在定格画面上能做的（高亮窗口、框选、点选、取消）都在 `Early` 里，纯逻辑、带单元测试。取消走 `shot_cancelled_early`：先把下面的窗口隐身再撤画面。画面最多盖 8 秒（正在拖时不算），出什么错都不会一直盖着。
+    - 这扇窗口是 `WS_EX_TOOLWINDOW`，截图 WebView 的参数里又关了 `CalculateNativeWinOcclusion`，否则 Chromium 会认为自己被挡住而不画。
   - `theme.rs`（v1.20.0）：`apps_dark`、`allow_dark_menus`，见下文「托盘菜单」。`datadir.rs`（v1.20.0）：数据根、搬家、备份，见下文「数据位置与备份」。
   - `edge.rs`（v1.18.0）：`foreground_fullscreen` 和滑行提示细线。细线是原生分层窗口（`WS_EX_LAYERED | TRANSPARENT | TOPMOST | TOOLWINDOW | NOACTIVATE`，不开 WebView），在自己的线程和消息循环里，首次 `show` 时才创建；光标线程只调 `edge::show(Hint{x0, x, target, top, scale})` / `edge::hide()`（状态没变不发消息）。品红色键透明 + 整体 alpha 235，GDI `FillRect` 画：起点到刻度的细轨（强调色掺白）、起点到光标的粗条、刻度。滑出 3% 屏宽才显示。颜色由 `apply_settings_to_state` 按 `accent_rgb` 设置（五种预设色和 `src/look.js` 对应，另认 `#rrggbb`；`node tools/look_test.js` 核对两边一致）。
   - `rope.rs`（v1.22.0）：`Rope` = 一根绳子的全部状态（窗口标签、句柄 `hwnd`、`modal`、`tall`、`catching`、`seq`、`st: LineState`），每个绳子窗口一份，在 `ROPES`（见下文「每块屏各挂各的便签」）；所有绳子共用的呼出设置在 `main.rs` 的 `SUMMON`。固定的状态机也在这里，纯逻辑、带单元测试。`zorder.rs`（v1.22.0）：窗口叠放次序——绳子上面是谁（`z_above`）、放回去（`z_put`）、被盖住没有（`covered`）、焦点在谁那里（`front`）。见下文「固定绳子」。
@@ -68,7 +73,11 @@
 - **浮层拉长窗口**（v1.16.0，Rust `set_tall`，`app.js` 的 `refreshModal` / `sheetOpen`）：编辑器、阅读视图、收纳袋、分类管理、文字预览、文件叠、`#ctx`（右键菜单、提醒面板、时间选择）任一打开时，绳子窗口左上角不动、高度拉到所在显示器工作区底部（任务栏不挡），`<html>` 加 `.tall`；全关掉再缩回 `notes_h`。放下绳子（`drop_line_ex`）时 `TALL` 清零，`place_window` 恢复原高度。窗口失去焦点（点任务栏、`Alt+Tab`）而浮层还开着时 `away = true` 先缩回，回到窗口再拉长——以前编辑时能点绳子下面的程序，拉长后挡住了，靠这个补回来。浮层样式都在 `styles.css` 末尾一节：从固定的上边距往下排、尺寸用 `vh`，窗口变高变矮时浮层不左右跳、只有下沿跟着动。右键菜单打开时窗口还是矮的，位置用 `ctxY` 记下想要的 y，窗口变高后 `reclampCtx` 放回去。拉长后绳子下面的透明区域点一下只关菜单，不收绳子（`pointerBelowLine`）。窗口 `resize` 只在**宽度**变了才重排绳子，高度变化不重画。
 - **右键菜单与图标**（v1.19.0，v1.25.0 起全部窗口都用）：`src/icons.js`（全局 `ICONS.icon(name, size)`；HTML 里写 `data-ico="名字"`、可加 `data-ico-size`，加载时自动填进去，按钮里要换文字的部分另放一个 `<span>`）是一套 16×16、线宽 1.25、圆头、`currentColor` 的线条 SVG，自己画的，没有引入图标库；加新菜单项先在这里补图标。菜单行一律用 `app.js` 的 `menuItem(icon, label, fn, danger)` 生成（`.mi` 样式，`danger` = 红色），菜单左边界用 `ctxX(x)`（按实际宽度夹住，要在 `ctx.hidden = false` 之后调）。文案里别再写 `✎`、`文` 这类充当图标的字符。提醒面板、分类菜单不用这套。钉图窗口的右键是系统原生菜单，没有图标。
 - **另存为**（v1.19.0，`app.js` 的 `saveAs`，Rust `save_image_as` / `save_text_as`）：页面把每种格式要写的内容都备好（`kinds: [{ext, label, text}]`，第一个是默认，按 `text_drag_ext` 排），Rust 弹窗后**按用户最后定的扩展名**挑内容写；不认识的扩展名写原文 `raw`。便签的 .txt 走 `MD.text`、.html 走 `MD.page`；附图在页面里只写占位 `<img src="clipline-att:N">`，选了 html 才由 `embed_images` 读文件换成 data URL（便签文字都转义过，撞不上占位）。编码看 `text_bytes`：都是 UTF-8，txt / csv / ps1 带 BOM，文档和 Windows 脚本用 CRLF，其余 LF。弹窗期间 `dialogOpen` 让 `refreshModal` 保持 `set_modal`，绳子不收；保存后多留 1.5 秒让人看到提示。图片写盘统一走 `write_image`（钉图、拼图也用它）：JPEG 质量 92、铺白底，BMP 铺白底，其余 PNG；格式没变就直接复制原文件，目标就是卡片自己的文件时什么都不做（复制到自身会清空文件）。
-- `ocrtext.rs`（v1.25.0）：识别结果的标点整理，纯逻辑、带单元测试。引擎选择在 `shot.rs` 的 `pick_engine`：用户语言是英文（或没有可用引擎）时优先用简体中文引擎，其它语言不动。
+- **取字窗口**（v1.26.0，`ocr.html`、`ocrsel.js`，Rust `ocr_to_line` / `ocr_get` / `ocr_wait`）：标签 `ocr`，同时只开一个，再来一张发 `ocr:data` 让页面重取。识别和开窗口同时开始（`OcrView.job`），完成后 Rust 发 `ocr:done {id, text}`，`app.js` 静静挂卡并复制；页面里改了字发 `ocr:text {id, text}`，卡片跟着改。
+  - `shot::ocr_file` 返回 `ocrtext::Page {w, h, lines: [[{t, r: [x,y,w,h], sp}]]}`，坐标是**原图**像素（识别前放大过，已换算回去；照片按相机方向转正，和 `<img>` 显示的一致）。`tidy_line` 整理标点时保持每个字属于哪个词。
+  - `ocrsel.js` 是纯逻辑（`node tools/ocrsel_test.js`）：识别出的每个字有编号，`src[i]` = 右边现在第 i 个字来自几号（-1 = 新加的）。每次输入用 `carry(旧文, src, 新文, 光标)` 带过去，所以改过、合并过段落之后，图上的选区仍能找到右边对应的文字（`locate`）；撤销时按文字取回当时的 `src`（`known`）。复制的永远是右边文本框里的内容。
+  - Windows 对中文是一个字一个「词」，双击选词用浏览器的 `Intl.Segmenter` 分词。`join` 合并段落看版面（上一行没到最右、下一行缩进、居中标题）和分条序号。
+- `ocrtext.rs`（v1.25.0）：识别结果的标点整理和词的位置，纯逻辑、带单元测试。引擎选择在 `shot.rs` 的 `pick_engine`：用户语言是英文（或没有可用引擎）时优先用简体中文引擎，其它语言不动。
 - `src/md.js`：小型 Markdown 渲染器（先整体转义再生成标记，链接只给 `data-href`，由页面自己 `invoke("open_url")`）。便签卡片、阅读视图、编辑器预览、提醒卡片、更新历史共用；`MD.releases` 把 CHANGELOG 按 `## v1.2.3 · 日期` 切成各个版本；按行渲染，待办方框带 `data-idx`（源文本行号），打勾用 `MD.toggle`。待办写法兼容 `- [ ]` / `[ ]` / `[]`。提醒卡片收到整篇便签和正文起始行号 `from`（`MD.render(body, {from})`），方框的 `data-idx` 就是便签里的行号；打勾时卡片自己 `emit("remind:toggle", {id, idx, line})`，主窗口核对该行原文没变再 `toggleCheck`。提醒卡片和「已更新」卡片里各有一份同样的 Markdown 样式（`remind.html`、`news.html` 不加载 `styles.css`），改样式时几处一起改。
 - 设置窗口（`settings.html` / `settings.js`）：左侧分类栏 + 右侧单页，`PAGES` 列出七页（general / invoke / clip / notes / look / about / donate；打赏页的收款码在 `src/img/donate-*.png`，是 `assets/` 里同名文件的副本），每页一个 `pageXxx(body)` 函数，`goPage` 切页后整页重绘。所有页共用一份 `draft`，「保存」一次提交；错误提示统一写在底部的 `#setErr`（`setErr()`）。打开「更新历史」时会先切到「关于」页。新增设置项时放进对应的页函数，别再加新的长区块。窗口尺寸在 `create_settings_window`（720×540，最小 600×420）。
 - **颜色都在 `src/look.js`**（v1.25.0，全局 `LOOK`，每个页面在 `<head>` 里最先加载）：绳子 `ROPES`、夹子 `PEGS`、强调色 `ACCENTS` 三张表只此一份，页面里不写死颜色，也不留默认值（加载时先涂陶土橙）。`LOOK.paint(设置, {dark})` 把 `--clay…` `--rope…` `--peg-grad…` `--pin-base…` 写到 `<html>` 上；小窗口一句 `LOOK.follow()` 就够，设置改了（`settings:changed`）会自己重涂。
@@ -80,6 +89,7 @@
 - **内存**（v1.25.0）：
   - `thumbs.rs`：`image_thumb` 出缩略图（不透明的存 JPEG，按相机方向转正，一次只解一张），按「路径 + 修改时间 + 大小」缓存 120 张。页面用 `fileThumb(path, px)`，解不了的格式（GIF、WebP）才退回 `read_image_data`。绳子和文件叠里别再直接取原图。
   - `mem.rs`：绳子收起 8 秒后 `SetMemoryUsageTargetLevel(LOW)`，放下前（`w.show()` 之前）`wake` 调回 NORMAL。隐藏绳子窗口一律走 `put_away`，不要直接 `w.hide()`；`Rope.low` / `resting` 记着状态。固定着的绳子不收起，所以一直是 NORMAL。**不要用 `TrySuspend`**：会停脚本（剪贴板事件、提醒都在页面里），也不能和这个混用。诊断日志里有 `[mem]` 行。
+  - 桌面钉住的窗口（v1.26.0，`pin_focus`）：失去焦点 8 秒后调低，得到焦点调回。
   - `webview2-com`、`windows-core 0.62` 必须和 wry 用的版本一致（升级 Tauri 时一起看 `Cargo.lock`），否则接口类型对不上。
 - `src/`：前端静态页。`app.js` 主界面（绳子布局：收藏区 / 今天 / 日期叠、卡片、便签、提醒、整理），`settings.*`、`pin.html`、`shot.html`（截图选区：先选后截——拖动框选或单击选窗口，选区可拖柄调整 / 移动 / 方向键微调，回车或双击才执行；浮条是图标 + 快捷键角标，颜色由 `look.js` 给，绳子选石墨时用深色；`C` 进入取色）、`annotate.html`（标注）、`remind.html`（提醒卡片）、`update.html`（更新卡片）、`news.html`（「已更新到 vX」卡片）。
   - 便签分类：分类就是「有名字的底色」，存在 `data.json` 的 `state.cats`（`[{tint, name}]`，`name` 为空时用默认名 `cat_<tint>` 翻译）；便签仍然只存 `tint`，`catOf(tint)` 查分类，不在 `cats` 里的算未分类。`TINTS` 共 12 色（含无色），所以最多 11 个分类。删除分类时把绳上和收纳袋里对应 `tint` 的便签改成 `null`。底部筛选用 `ui.cat`（`""` 全部 / tint / `"none"`），分类不到两种时不显示。
@@ -95,17 +105,15 @@
 ## 下一轮计划
 2026-12-28 看过 [ShareTo](https://github.com/weidaozhong/ShareTo)（晒图，C# / WPF，Apache-2.0，图标和名称不授权）之后定的，只借鉴思路，图形全部自己画。
 
-v1.25.0 已按计划做完（2026-12-28）。实机试出来的问题优先，单独发 v1.25.1。
-
-### v1.26.0：取字窗口
-左边原图、右边识别结果，独立窗口（做法参考 `qr.html` / `collage.html`）：在图上划选文字、双击选词，右边对照改错，复制选中 / 全部。`ocr_file` 现在只返回拼好的文字，Windows OCR 本来给出每个词的 `BoundingRect`，要一起返回，注意识别前放大过图片，坐标要换算回去。
+v1.25.0、v1.26.0 已按计划做完（2026-12-28）。实机试出来的问题优先。
 
 ### 还可以做
 - `app.js` 里有一套早就不用的旧设置面板（`openSettings` / `renderSettings` / `closeSettings`，没有地方会打开它；`index.html` 的 `#settings` 同理），可以删掉。
-- 桌面钉图、钉住的便签一扇窗口一个 WebView，内存随数量涨。先在实机上量一扇占多少，再决定要不要给没有焦点的钉图也调低内存档。
 
 ## 实机要试的（Linux 上测不了）
-- 内存（v1.25.0）：v1.24.1 实测合计 185 MB（主程序 27，WebView2 六个进程 158，其中绳子页面 62、显卡进程 50、浏览器进程 35；没有看到截图用的那组进程，但不知道量之前截没截过图）。用同一段 PowerShell 在四个时刻各量一次：刚启动、放下绳子后、收起 10 秒后、刚截完图和关掉截图一分钟后。同时看：收起很久后第一次放下绳子有没有变慢或闪一下；收起时提醒、监听文件夹是否照常。
+- 内存：v1.24.1 合计 185 MB。v1.25.0 实测（2026-12-28，资源监视工具 Argus）：刚启动 136、放下绳子 145、收起 10 秒后 130、截完图一阵后（绳子放着）151 MB；绳子页面收起后 26.5 → 13.1；截图那组进程关掉后完全退出。当时有一张便签钉在桌面，约 20 MB，v1.26.0 起没有焦点 8 秒后也调低，还没量。
+- 截图（v1.26.0）：两屏缩放不同时，定格画面和截图界面交接的一瞬有没有错位；机械硬盘或刚开机时，加载期间的框选；全屏游戏 / 视频上按快捷键。
+- 取字窗口（v1.26.0）：中文截图、手机照片上词框准不准，竖排文字怎样。
 - 外观（v1.25.0）：100% / 125% / 150% 缩放下绞纹是否清楚；「自定义」的系统调色板在设置窗口里能不能正常打开和取色；英文系统 + 中文识别组件的识别效果。
 - 更新校验（v1.25.0）：从 v1.25.0 往后升级时才会走到。
 - 开机自启动（v1.24.1，注册表读写在 Wine 里试过）：升级到这一版后启动项有没有自动补上、重启后是否启动；任务管理器里禁用后，设置页的开关和说明对不对，保存别的设置后是否仍然禁用；火绒、360 拦截时的提示。
@@ -146,7 +154,7 @@ RUSTC_BOOTSTRAP=1 cargo check -Zbuild-std=std,panic_abort --target x86_64-pc-win
 - 排查问题：在 exe 旁边放一个空的 `clipline-debug.log`，程序就会写诊断日志。
 - 截图：`使用说明.md` 用的配图在 `assets/guide-*.png`，界面改了要记得重截；README 首图是 `assets/screenshot.png`。
 - 配图用模拟的 Tauri 接口在无头 Chrome 里渲染（`playwright`，页面加 `window.__TAURI__` 假对象），所以是示例数据，不含真实桌面。
-- 发布前跑：`node tools/look_test.js`、`node tools/notice_test.js`、`node tools/sync_test.js`；Rust 的纯逻辑（`thumbs.rs`、`ocrtext.rs`、`update.rs`、`rope.rs`）用 `#[path]` 引进一个临时 crate，在 Linux 上 `cargo test`。
+- 发布前跑：`node tools/look_test.js`、`node tools/notice_test.js`、`node tools/sync_test.js`、`node tools/ocrsel_test.js`；Rust 的纯逻辑（`thumbs.rs`、`ocrtext.rs`、`update.rs`、`rope.rs`、`freeze.rs`）用 `#[path]` 引进一个临时 crate，在 Linux 上 `cargo test`。
 - 图标：全部由 `tools/make_icons.py` 从一份 SVG 模板生成（需要 `rsvg-convert` 和 Pillow）：`assets/icon.svg`、`src-tauri/icons/` 下的 png / ico、五种托盘图标（`src-tauri/icons/tray/` 和设置页预览用的 `src/img/tray-*.png`）。托盘图标和 ico 里 32 像素及以下的帧用简化画法 `svg_small`（16 像素下取景框和细线会糊成一片），48 像素起用完整画法。改图标只改脚本里的模板或颜色表，再运行一次。
 - 外观页的托盘图标按强调色的顺序排（陶土橙、薄荷绿、晴空蓝、深海蓝、徕卡红），设置里存的 id（a–e）不变。
 
@@ -185,6 +193,8 @@ RUSTC_BOOTSTRAP=1 cargo check -Zbuild-std=std,panic_abort --target x86_64-pc-win
 - **附图不写进正文**（v1.14.0）：图片放在 `note.att`，不插 `![]()`。卡片高度、「还有 N 行」、拖出存 .md、钉到桌面、提醒卡片、复制内容都不用改，也不会出现拖出去的 .md 里图片路径失效。代价是图片不能夹在文字中间。
 - **便签另存的 .txt 去符号，拖出的 .txt 保留原文**（v1.19.0）：另存为时 .md 和 .txt 并排摆着，内容一样就没有选的意义，所以 .txt 是给人看的版本；拖出只有一种格式（设置里定），保留原文不丢信息。
 - **另存为提供 HTML，不提供 Word**（v1.19.0）：带附图、带排版的版本用一个自包含网页就够，Word 也能打开；真要 .docx 得引入 zip 库再手写文档结构，先看有没有人需要。文件卡不加「另存为」：它指的就是原文件，拖出或复制即可。
+- **截图加载期间盖一张定格画面，不常驻一扇截图窗口**（v1.26.0）：常驻最快，但那组带 `--disable-gpu` 的 WebView2 进程要一直占着内存。定格画面用完就释放，加载时间也能用来框选。
+- **取字窗口里复制的是右边的文字**（v1.26.0）：图上的选区只用来定位，这样改过的错字不会又复制出来。原生划选（把透明文字叠在图上）没用：字宽对不上，选区会错位。
 - **不做键盘快速粘贴**（v1.14.0 评估后不做）：晾衣绳是「碰顶边、扫一眼、点卡片」的鼠标用法，再加一套键盘选卡只会多记按法。
 - **不记录的应用不只看标题**：聊天软件、浏览器、编辑器的窗口标题会随会话 / 标签页 / 文件变，只比标题，用户加进去的词一会儿就失效（SnowAir 踩过同样的坑）。
 - **不做便签录音**：麦克风权限、音频存储、波形与续录的成本高，离剪贴板 + 便签的核心用途远。
