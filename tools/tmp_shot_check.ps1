@@ -38,7 +38,7 @@ Start-Sleep 9
 function Show($f) { $m=[Drawing.Image]::FromFile("$Out/$f.png"); $t=New-Object Drawing.Bitmap $m; $ms=New-Object IO.MemoryStream; $enc=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | ? { $_.MimeType -eq 'image/jpeg' }; $ep=New-Object Drawing.Imaging.EncoderParameters 1; $ep.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),([long]60); $t.Save($ms,$enc,$ep); $b=[Convert]::ToBase64String($ms.ToArray()); $n=0; for($i=0;$i -lt $b.Length;$i+=3000){ "IMG $f $n "+$b.Substring($i,[Math]::Min(3000,$b.Length-$i)); $n++ } }
 # the line down, then a screenshot
 Set-Clipboard "A card on the line"; Start-Sleep 1
-[K]::Key(0x11,0x12,0x56); Start-Sleep 2; [K]::Save("$Out/a_line.png"); Show "a_line"
+[K]::Key(0x11,0x12,0x43); Start-Sleep 2; [K]::Save("$Out/a_line.png"); Show "a_line"
 [K]::Run($Out, "1_line", 3000, $true); [K]::Save("$Out/b_shot.png"); Show "b_shot"
 [K]::Key(0x57); Start-Sleep 5; [K]::Save("$Out/c_ocr.png"); Show "c_ocr"
 Get-Clipboard | ForEach-Object { "CLIP $_" }
