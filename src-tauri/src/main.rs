@@ -572,6 +572,32 @@ fn bring_up(w: &tauri::WebviewWindow) {
     let _ = w.set_focus();
 }
 
+/// A window restored from the taskbar (or by a second Win+D) is activated
+/// while it is still minimized; WebView2 can't take the keyboard then, and
+/// typing went nowhere until a click. Hand it over once the window is back.
+/// Called for every `Resized`.
+fn refocus_restored(w: &tauri::Window) {
+    static DOWN: Lazy<Mutex<std::collections::HashSet<String>>> = Lazy::new(Default::default);
+    let label = w.label().to_string();
+    if w.is_minimized().unwrap_or(false) {
+        DOWN.lock().unwrap().insert(label);
+        return;
+    }
+    if !DOWN.lock().unwrap().remove(&label) {
+        return;
+    }
+    let app = w.app_handle().clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        if let Some(w) = app.get_webview_window(&label) {
+            if w.is_focused().unwrap_or(false) {
+                let page: &tauri::Webview = w.as_ref();
+                let _ = page.set_focus();
+            }
+        }
+    });
+}
+
 /// Where a reminder / update card goes: the line's monitor while it is down,
 /// otherwise the monitor the line would drop on now.
 fn card_monitor() -> Option<display::Mon> {
@@ -4892,6 +4918,9 @@ fn main() {
                     api.prevent_close();
                     stow(rope);
                 }
+            }
+            if let tauri::WindowEvent::Resized(_) = e {
+                refocus_restored(w);
             }
             if w.label().starts_with("pin") {
                 match e {

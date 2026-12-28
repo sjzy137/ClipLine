@@ -2,11 +2,22 @@
 
 Newest first. This file is built into the app and is what Settings → About → "Update history" shows; the Chinese version is `CHANGELOG.md` — keep the two in step.
 
-## v1.26.2 · 2026-12-28
+## v1.27.0 · 2026-12-28
+
+### 📝 Notes are edited in a window of their own
+- "Edit", a double-click on a note and ＋ for a new one all open a **small separate window**: move it, resize it, and use "On top" to choose whether it stays above other programs. Editing no longer takes over the whole screen, so you can click the programs underneath, and the line can roll up meanwhile.
+- **Saved as you type**, and the card on the line keeps up. When you are finished, click "Done" or press `Esc` or `Ctrl+S`; closing the window loses nothing either.
+- **Notes pinned to the desktop are edited in place**: double-click, or click the pencil at the top right. A small window grows for editing and goes back to its size afterwards.
+- "Pin" at the top right of the editing window leaves the note on the desktop when you are done, also after a restart.
+- Categories, formatting, to-dos, pictures, reminders and notice-to-to-do are all in the new window and work as before. It remembers its size and whether it stays on top.
+- "New note" in the tray menu and "Open note" on a reminder card open the editing window straight away, without dropping the line.
+- Notes on the desktop now show their pictures too.
 
 ### 🐞 Fixed
-- **After `Win+D`, "Settings" in the tray menu seemed to do nothing**: the open Settings window had been minimized to the taskbar, and asking for it again left it there. It now comes back in front, maximized if it was before. The same goes for opening Settings from the update history.
-- A desktop pin that gets minimized no longer saves a wrong position, so it returns to its place after a restart.
+- **After `Win+D`, "Settings" in the tray menu seemed to do nothing**: the open Settings window had been minimized, and asking for it again left it that way. It now comes back in front, maximized if it was before.
+- After a window comes back from the taskbar you can type and press `Esc` right away, without clicking it first.
+- The chosen repeat (daily, weekly…) is now marked in the reminder panel.
+- A desktop pin that gets minimized no longer saves a wrong position.
 
 ## v1.26.1 · 2026-12-28
 

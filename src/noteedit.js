@@ -8,7 +8,7 @@ const NOTE_FIELDS = ["tint", "att", "remindAt", "repeat", "fired", "acked"]; // 
 let editing = null;
 let note = { body: "" };  // what this window shows
 let base = { body: "" };  // the same as the main window last had it
-let seq = 0, sendTimer = 0;
+let seq = 0, sendTimer = 0, composing = false; // composing: an input method is at work
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /* Typing: a moment after the last key. */
@@ -36,7 +36,7 @@ function takeNote(p) {
   });
   if (editing) {
     const ta = $("editorBody");
-    if (ta.value !== note.body) { const a = ta.selectionStart, b = ta.selectionEnd, y = ta.scrollTop; ta.value = note.body; ta.setSelectionRange(a, b); ta.scrollTop = y; }
+    if (ta.value !== note.body && !composing) { const a = ta.selectionStart, b = ta.selectionEnd, y = ta.scrollTop; ta.value = note.body; ta.setSelectionRange(a, b); ta.scrollTop = y; }
     fillEditor();
   }
 }
@@ -345,6 +345,8 @@ $("editorBody").addEventListener("click", (e) => {
   edReplace(bs, be, done ? "[ ]" : "[x]", p, p);
 });
 
-$("editorBody").addEventListener("input", save);
+$("editorBody").addEventListener("compositionstart", () => { composing = true; });
+$("editorBody").addEventListener("compositionend", () => { composing = false; save(); });
+$("editorBody").addEventListener("input", () => { if (!composing) save(); });
 $("bell").addEventListener("click", (e) => { e.stopPropagation(); if (editing) showReminderPanel(e, editing, fillEditor); });
 $("attAdd").addEventListener("click", (e) => { e.stopPropagation(); pickAtt(); });

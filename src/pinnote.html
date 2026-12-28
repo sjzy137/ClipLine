@@ -20,8 +20,8 @@
   #tools button { height: 20px; min-width: 20px; padding: 0 7px; border: none; border-radius: 10px; font-size: 11px; cursor: pointer;
     background: rgba(0,0,0,0.08); color: inherit; white-space: nowrap; font-family: inherit; }
   #tools button:hover { background: rgba(0,0,0,0.16); }
-  #tools #x { padding: 0; }
-  #tools #x svg { display: block; margin: auto; }
+  #tools #x, #tools #edit { padding: 0; }
+  #tools #x svg, #tools #edit svg { display: block; margin: auto; }
   #tools #x:hover { background: #e9573f; color: #fff; }
   #tools #topBtn.on { background: var(--clay); color: var(--on-clay); }
   #body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 12px; font-size: 13px; line-height: 1.55; word-break: break-word; }
@@ -47,6 +47,7 @@
   #card:not(.editing) #tints { display: none; }
   #ed { flex: 1; min-height: 0; display: flex; flex-direction: column; --editor-ink: var(--ink); }
   #ed > * { flex: none; }
+  #ed button, #tints button, #ctx button { font-family: inherit; }
   #ed .editor-tools { flex-wrap: wrap; padding: 2px 10px 4px; }
   #ed #editorBody, #ed #editorPreview { flex: 1 1 0; height: auto; min-height: 60px; width: 100%; font-family: inherit; }
   #ed .editor-foot { gap: 8px; padding: 8px 12px; }
@@ -75,7 +76,7 @@
     <div id="tints"></div>
     <div id="tools">
       <button id="stay"></button>
-      <button id="edit" hidden></button>
+      <button id="edit" data-ico="edit" data-ico-size="11" hidden></button>
       <button id="topBtn" class="on"></button>
       <button id="copy"></button>
       <button id="x" data-ico="x" data-ico-size="11"></button>
@@ -154,7 +155,7 @@
     tr = L[LANG];
     document.documentElement.lang = LANG;
     $("topBtn").textContent = tr.top; $("copy").textContent = tr.copy;
-    $("edit").textContent = t("edit"); $("stay").textContent = t("edStay"); $("stay").title = t("edStayTip");
+    $("edit").title = t("edit"); $("stay").textContent = t("edStay"); $("stay").title = t("edStayTip");
     drawTop();
   }
   function drawTop() {
