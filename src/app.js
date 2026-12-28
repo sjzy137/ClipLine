@@ -3604,4 +3604,4 @@ async function wire() {
   invoke("line_ready").catch(() => {}); // a pinned line comes down now
 })();
 setTimeout(() => openPreview(state.clips.find((c) => c.id === "a")), 9000);
-setTimeout(() => openPreview(state.clips.find((c) => c.id === "a")), 32000);
+setTimeout(() => openPreview(state.clips.find((c) => c.id === "a")), 50000);

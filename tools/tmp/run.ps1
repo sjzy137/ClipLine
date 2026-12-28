@@ -47,12 +47,14 @@ Shot 1
 "$tag windows: $([U]::Wins($p.Id))"
 if ($tag -eq "new") {
   function Txt { $script:r = (([U]::Wins($p.Id) -split ";") | ? { $q=$_ -split ","; -not ($q[0] -eq "40" -and $q[1] -eq "440") -and -not ($q[0] -eq "400" -and $q[1] -eq "440") } | Select-Object -First 1) -split ","; "$r" }
-  "text window: $(Txt)"; Txt | Out-Null; $x=[int]$r[0]; $y=[int]$r[1]; $w=[int]$r[2]; $h=[int]$r[3]
+  foreach ($k in 1..20) { Txt | Out-Null; if ($r.Count -eq 4) { break }; Start-Sleep 1 }; Start-Sleep 3
+  "text window: $(Txt)"; Txt | Out-Null;
+  $x=[int]$r[0]; $y=[int]$r[1]; Drag ($x+30) ($y+48) 120 0; "after drag on the text: $(Txt)"; Shot sel; $x=[int]$r[0]; $y=[int]$r[1]; $w=[int]$r[2]; $h=[int]$r[3]
   Drag ($x+60) ($y+24) -200 -220; "after drag by the strip: $(Txt)"; Txt | Out-Null; $x=[int]$r[0]; $y=[int]$r[1]
   Drag ($x+$w-2) ($y+[int]($h/2)) 80 0; "after drag of the right edge: $(Txt)"
   [U]::SetCursorPos(1000,700)|Out-Null; Shot 2
-  while (((Get-Date)-$t0).TotalSeconds -lt 42) { Start-Sleep 1 }
-  "after a second click: $([U]::Wins($p.Id))"; "desk: $((Get-Content "$d\data.json" -Raw | ConvertFrom-Json).desk | ConvertTo-Json -Compress -Depth 6)"
+  while (((Get-Date)-$t0).TotalSeconds -lt 65) { Start-Sleep 1 }
+  "after a second click: $([U]::Wins($p.Id))"; Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 2; "after Esc: $([U]::Wins($p.Id))"; "desk: $((Get-Content "$d\data.json" -Raw | ConvertFrom-Json).desk | ConvertTo-Json -Compress -Depth 6)"
 }
 Stop-Process -Id $p.Id -Force; Stop-Process -Id $bg.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 3
 Get-ChildItem "$pwd\$tag-*.png" | % { "@@@$($_.Name) " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) }

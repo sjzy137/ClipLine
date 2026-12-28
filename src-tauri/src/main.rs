@@ -3265,8 +3265,8 @@ async fn open_pin(
         }
         // The magnifier sends a size that fits the text (app.js previewSize).
         "text" | "note" => {
-            let of = |k: &str, d: f64, max: f64| spec.get(k).and_then(|v| v.as_f64()).unwrap_or(d).clamp(180.0, max);
-            ("pinnote.html", of("w", 270.0, 900.0), of("h", 240.0, 900.0).max(110.0))
+            let of = |k: &str, d: f64, min: f64| spec.get(k).and_then(|v| v.as_f64()).unwrap_or(d).clamp(min, 900.0);
+            ("pinnote.html", of("w", 270.0, 180.0), of("h", 240.0, 110.0))
         }
         _ => return Err("unknown pin kind".into()),
     };
