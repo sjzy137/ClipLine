@@ -8,11 +8,11 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
     font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; user-select: none; -webkit-user-select: none; }
-  body { padding: 18px 8px 10px; }
+  body { padding: 12px 8px 10px; } /* as in pin.html: the pin's head and the shadow, no more */
   #card { position: relative; height: 100%; border-radius: 12px; background: var(--bg, #fffdf7); color: var(--ink, #2b2a27);
-    box-shadow: 0 12px 30px rgba(0,0,0,0.30), 0 0 0 1px rgba(0,0,0,0.07); display: flex; flex-direction: column; overflow: hidden; }
+    box-shadow: 0 2px 8px rgba(0,0,0,0.32), 0 0 0 1px rgba(0,0,0,0.09); display: flex; flex-direction: column; overflow: hidden; }
   #grip { flex: none; height: 26px; cursor: move; }
-  #pin { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 36px; height: 44px; z-index: 5; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.25)); }
+  #pin { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 36px; height: 39px; z-index: 5; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.25)); }
   #tools { position: absolute; top: 4px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; z-index: 4; }
   #card:hover #tools { opacity: 1; }
   #tools button { height: 20px; min-width: 20px; padding: 0 7px; border: none; border-radius: 10px; font-size: 11px; cursor: pointer;
@@ -23,8 +23,10 @@
   #tools #x:hover { background: #e9573f; color: #fff; }
   #tools #topBtn.on { background: var(--clay); color: var(--on-clay); }
   #body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 12px; font-size: 13px; line-height: 1.55; word-break: break-word; }
-  #body.text { white-space: pre-wrap; user-select: text; -webkit-user-select: text; cursor: text; }
-  #body.note { cursor: move; }
+  #body { cursor: move; }
+  /* The text can be selected; the space around it moves the window. */
+  .tx { white-space: pre-wrap; user-select: text; -webkit-user-select: text; cursor: text; }
+  .rem { font-size: 12px; opacity: 0.65; margin-bottom: 6px; user-select: text; -webkit-user-select: text; cursor: text; }
   #body::-webkit-scrollbar { width: 5px; } #body::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 9px; }
   .empty { opacity: 0.5; }
   #toast { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; font-size: 11px;
@@ -56,7 +58,7 @@
     <div id="body"></div>
     <div id="toast"></div>
   </div>
-    <svg id="pin" viewBox="0 0 40 48" xmlns="http://www.w3.org/2000/svg">
+    <svg id="pin" viewBox="0 5 40 43" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="pg" x1="0" y1="0" x2="1" y2="0.8">
           <stop offset="0" style="stop-color:var(--pin-hi)"/>
@@ -82,7 +84,7 @@
 <script src="icons.js"></script>
 <script>
   LOOK.follow(); // the pin and the button keep up with the settings
-  /* A text card (a snapshot of its text) or a note (live: the line window
+  /* A text card (a snapshot of its text; the magnifier opens it too) or a note (live: the line window
    * sends its content as pin:data whenever it changes) pinned to the desktop. */
   const T = window.__TAURI__;
   const invoke = T.core.invoke;
@@ -106,7 +108,10 @@
     const el = $("body"), top = el.scrollTop;
     if (spec.kind === "text") {
       el.className = "text";
-      el.textContent = body || tr.empty;
+      el.innerHTML = "";
+      const add = (cls, s) => { const d = document.createElement("div"); d.className = cls; d.textContent = s; el.appendChild(d); };
+      if (spec.note) add("rem", spec.note); // a link card's remark; not part of what "Copy" copies
+      add("tx", body.trim() ? body : tr.empty);
     } else {
       el.className = "note";
       el.title = tr.edit;
@@ -150,11 +155,13 @@
     T.event.emit("pin:want", { label: PW.label }).catch(() => {});
   })();
 
-  // Move by the top strip, or (notes) anywhere that is not a box or a link.
+  // Move by the top strip or anywhere that is not text to select, a box, a
+  // link or the scrollbar.
   function grab(e) {
     if (e.button !== 0 || e.detail > 1) return;
     if (e.target.closest("#tools, .box, a.md-a")) return;
-    if (e.target.closest("#body") && spec.kind === "text") return; // text stays selectable
+    if (e.target.closest(".tx, .rem")) return;
+    if (e.target === $("body") && e.offsetX >= $("body").clientWidth) return;
     try { PW.win.startDragging(); } catch (x) {}
   }
   $("grip").addEventListener("mousedown", grab);
@@ -165,8 +172,7 @@
   });
   $("topBtn").onclick = async () => { await PW.setTop(!PW.top); drawTop(); };
   $("copy").onclick = () => {
-    const text = spec.kind === "text" ? body : body;
-    invoke("copy_text", { text }).then(() => toast(tr.copied)).catch(() => {});
+    invoke("copy_text", { text: body }).then(() => toast(tr.copied)).catch(() => {});
   };
   $("x").onclick = () => PW.close();
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") PW.close(); });

@@ -3261,9 +3261,13 @@ async fn open_pin(
                 iw = iw * maxh / ih;
                 ih = maxh;
             }
-            ("pin.html", iw.max(180.0), ih.max(140.0) + 30.0)
+            ("pin.html", iw.max(180.0) + 12.0, ih.max(140.0) + 20.0) // + its margins
         }
-        "text" | "note" => ("pinnote.html", 270.0, 240.0),
+        // The magnifier sends a size that fits the text (app.js previewSize).
+        "text" | "note" => {
+            let of = |k: &str, d: f64, max: f64| spec.get(k).and_then(|v| v.as_f64()).unwrap_or(d).clamp(180.0, max);
+            ("pinnote.html", of("w", 270.0, 900.0), of("h", 240.0, 900.0).max(110.0))
+        }
         _ => return Err("unknown pin kind".into()),
     };
     if let Some(o) = spec.as_object_mut() {
@@ -3285,6 +3289,9 @@ async fn open_pin(
         .title("ClipLine")
         .decorations(false)
         .transparent(true)
+        // Windows would draw its border and shadow around the transparent
+        // margin too: a frame above the pin's head.
+        .shadow(false)
         .always_on_top(top.unwrap_or(true))
         .resizable(true)
         .skip_taskbar(true)

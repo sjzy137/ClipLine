@@ -70,7 +70,7 @@ const DRAG_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAYAAAC
 const picks = new Set();
 /* Overlays that get the whole screen height (see refreshModal). */
 function sheetOpen() {
-  return !$("ctx").hidden || !$("preview").hidden || !$("reader").hidden || !$("editor").hidden || !$("stackPop").hidden || !$("basketView").hidden || !$("catPop").hidden;
+  return !$("ctx").hidden || !$("reader").hidden || !$("editor").hidden || !$("stackPop").hidden || !$("basketView").hidden || !$("catPop").hidden;
 }
 /* While an overlay is open the line window is stretched down to the bottom
    of the work area (Rust set_tall), so editors and menus aren't squeezed into
@@ -120,7 +120,7 @@ const I18N = {
     plusHang: "把剪贴板里现在的内容挂上来（文字、图片、文件都行）", hangNone: "剪贴板里没有能挂的内容", hangSecret: "没有挂上：密码管理器把它标记为「请勿记录」", takeRest: "取下未收藏的（{n}）", handAsk: "已改为手动上绳。绳上还有 {n} 张没收藏的，要取下吗？", handTake: "取下", handKeep: "留着",
     emptyNotes: "绳上还没有便签 — 点上方的 + 写一张",
     plus: "新建便签", gear: "设置", prev: "上一屏", next: "下一屏", pinOnly: "只看收藏（钉住）的卡片",
-    take: "取下", preview: "预览", edit: "编辑", confirmTake: "确认取下钉住的卡？", dragSort: "按住夹子左右拖动排序", dragSortPull: "按住夹子：左右拖动排序，往下拉钉到桌面", dragPull: "按住夹子往下拉，钉到桌面", pullPin: "松手钉到桌面", deskPin: "钉到桌面", deskOn: "已钉在桌面", deskShow: "显示桌面上的这张", deskNo: "文件卡不能钉到桌面", deskFail: "钉到桌面失败: ", takeDelete: "取下（删除原文件）", confirmTrash: "将 {n} 个原文件移到回收站，并从绳上取下？", toTrash: "移到回收站", trashed: "已移到回收站", trashFail: "删除失败: ",
+    take: "取下", preview: "预览", edit: "编辑", confirmTake: "确认取下钉住的卡？", dragSort: "按住夹子左右拖动排序", dragSortPull: "按住夹子：左右拖动排序，往下拉钉到桌面", dragPull: "按住夹子往下拉，钉到桌面", pullPin: "松手钉到桌面", deskPin: "钉到桌面", deskOn: "已钉在桌面", deskShow: "显示桌面上的这张", deskNo: "文件卡不能钉到桌面", deskFail: "钉到桌面失败: ", previewFail: "预览失败: ", takeDelete: "取下（删除原文件）", confirmTrash: "将 {n} 个原文件移到回收站，并从绳上取下？", toTrash: "移到回收站", trashed: "已移到回收站", trashFail: "删除失败: ",
     copy: "复制", copyImg: "复制图片", copyPath: "复制文件地址",
     pin: "收藏（钉住）", unpin: "取消收藏", favOn: "已收藏，不会被自动清理", favOff: "已取消收藏", noFav: "还没有收藏：鼠标移到卡片上，点右下角的星标", reveal: "在资源管理器中显示", openIt: "打开",
     openLink: "在浏览器打开", saveAs: "另存为…", saveAsFail: "另存为失败：", savedAs: "已保存：{n}", ftText: "文本文件", ftNote: "文本文件（去掉 Markdown 符号）", ftMd: "Markdown", ftHtml: "网页（含附图）", ftAll: "所有文件", saveDesktop: "保存到桌面", toNote: "转为便签", toTodo: "生成待办", todoChip: "待办", todoChipTip: "像是一条通知 · 点一下生成待办便签", todoMade: "认出 {n} 项待办", todoAt: "，{when} 提醒", todoNoDue: "，没找到还没过的截止时间", todoNone: "没认出要做的事，已按原文打开", pasteTodo: "这段像是通知：{n} 项待办", pasteTodoGo: "转成待办",
@@ -168,7 +168,7 @@ const I18N = {
     plusHang: "Hang what is on the clipboard now (text, picture or files)", hangNone: "Nothing on the clipboard to hang", hangSecret: "Not hung: a password manager marked it “don't record”", takeRest: "Take down all but favourites ({n})", handAsk: "Copies are now hung by hand. Take down the {n} card(s) that aren't favourites?", handTake: "Take down", handKeep: "Keep",
     emptyNotes: "No notes yet — click + above to write one",
     plus: "New note", gear: "Settings", prev: "Previous", next: "Next", pinOnly: "Favourites (pinned) only",
-    take: "Remove", preview: "Preview", edit: "Edit", confirmTake: "Remove pinned card?", dragSort: "Hold the clip and slide to reorder", dragSortPull: "Hold the clip: slide to reorder, pull down to pin it to the desktop", dragPull: "Hold the clip and pull down to pin it to the desktop", pullPin: "Let go to pin to the desktop", deskPin: "Pin to desktop", deskOn: "Pinned to the desktop", deskShow: "Show it on the desktop", deskNo: "File cards can't be pinned to the desktop", deskFail: "Couldn't pin: ", takeDelete: "Remove & delete original", confirmTrash: "Move {n} original file(s) to the Recycle Bin and take the card down?", toTrash: "Move to Recycle Bin", trashed: "Moved to Recycle Bin", trashFail: "Delete failed: ",
+    take: "Remove", preview: "Preview", edit: "Edit", confirmTake: "Remove pinned card?", dragSort: "Hold the clip and slide to reorder", dragSortPull: "Hold the clip: slide to reorder, pull down to pin it to the desktop", dragPull: "Hold the clip and pull down to pin it to the desktop", pullPin: "Let go to pin to the desktop", deskPin: "Pin to desktop", deskOn: "Pinned to the desktop", deskShow: "Show it on the desktop", deskNo: "File cards can't be pinned to the desktop", deskFail: "Couldn't pin: ", previewFail: "Couldn't open the preview: ", takeDelete: "Remove & delete original", confirmTrash: "Move {n} original file(s) to the Recycle Bin and take the card down?", toTrash: "Move to Recycle Bin", trashed: "Moved to Recycle Bin", trashFail: "Delete failed: ",
     copy: "Copy", copyImg: "Copy image", copyPath: "Copy file path",
     pin: "Favourite (pin)", unpin: "Remove favourite", favOn: "Favourited — kept from auto-cleanup", favOff: "Removed from favourites", noFav: "No favourites yet: hover a card and click the star at the bottom right", reveal: "Show in Explorer", openIt: "Open",
     openLink: "Open in browser", saveAs: "Save as…", saveAsFail: "Couldn't save: ", savedAs: "Saved: {n}", ftText: "Text file", ftNote: "Text file (without Markdown marks)", ftMd: "Markdown", ftHtml: "Web page (with pictures)", ftAll: "All files", saveDesktop: "Save to Desktop", toNote: "Turn into note", toTodo: "Make to-dos", todoChip: "To-do", todoChipTip: "Looks like a notice · click to make a to-do note", todoMade: "Found {n} to-do(s)", todoAt: ", reminder {when}", todoNoDue: ", no upcoming deadline found", todoNone: "No to-dos recognised — opened as is", pasteTodo: "Looks like a notice: {n} to-do(s)", pasteTodoGo: "Make to-dos",
@@ -2505,27 +2505,41 @@ function applyPasteTodo() {
 }
 
 /* ---------- preview ---------- */
-let pvScale = 1;
 function imagePathOf(item) {
   if (item.vis === "image") return item.path || "";
   if (item.vis === "file" && (item.files || []).length === 1 && isImagePath(item.files[0])) return item.files[0];
   return "";
 }
+/* The magnifier: pictures and text alike open in a floating window of their
+ * own (pin.html / pinnote.html) that can be moved, resized and kept on top —
+ * a desktop pin, only opened in the middle of the screen. A card whose window
+ * is still open gets that one brought up instead of a second one. */
 function openPreview(item) {
-  const imgPath = imagePathOf(item);
-  if (imgPath) {
-    // Images open in their own floating, draggable, resize-to-fit window.
-    invoke("pin_image", { path: imgPath, w: item.w || 640, h: item.h || 480 }).catch((e) => toast("预览失败: " + e));
-    return;
+  const spec = deskSpecOf(item, false) || { kind: "text", text: item.text || "", ref: item.id };
+  const d = state.desk.find((x) => x.spec && x.spec.ref === item.id && x.spec.kind === spec.kind &&
+    x.spec.path === spec.path && x.spec.text === spec.text);
+  if (d) { invoke("open_pin", { spec: d.spec, label: d.id, geom: null, top: d.top !== false, at: false }).catch(() => {}); return; }
+  if (spec.kind === "text") {
+    if (item.vis === "link" && (item.note || "").trim()) spec.note = item.note.trim();
+    Object.assign(spec, previewSize(spec));
   }
-  const inner = $("previewInner");
-  inner.innerHTML = "";
-  inner.classList.remove("is-image");
-  const txt = (item.text || "").trim();
-  inner.textContent = (item.vis === "link" && item.note ? item.note.trim() + "\n\n" : "") + (txt || "（空）");
-  $("preview").hidden = false; refreshModal();
+  invoke("open_pin", { spec, label: null, geom: null, top: true, at: false }).catch((e) => toast(t("previewFail") + e));
 }
-function closePreview() { $("preview").hidden = true; refreshModal(); }
+/* Window size for a text: as wide as its longest line and as tall as it needs,
+ * within limits; past them it scrolls. Font and margins as in pinnote.html. */
+function previewSize(spec) {
+  const el = document.createElement("div");
+  el.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;width:max-content;max-width:432px;white-space:pre-wrap;word-break:break-word;font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;';
+  // Enough to fill the tallest window; measuring a whole log would stall the line.
+  el.textContent = (spec.note ? spec.note + "\n\n" : "") + (spec.text || "").slice(0, 6000);
+  document.body.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.remove();
+  const most = Math.min(560, Math.round((screen.availHeight || 800) * 0.7));
+  // 16 + 28: window margin and text padding at the sides, 5 the scrollbar;
+  // 22 + 26 + 12: margin, top strip, bottom padding.
+  return { w: Math.max(270, Math.min(480, w + 16 + 28 + 5)), h: Math.max(130, Math.min(most, h + 22 + 26 + 12 + 2)) };
+}
 
 /* ---------- note editor ---------- */
 let editing = null;
@@ -3333,7 +3347,7 @@ function closeAll() {
   clearPicks();
   closeStack();
   stopCatch();
-  hideCtx(); closePreview(); clearTimeout(noteClickTimer);
+  hideCtx(); clearTimeout(noteClickTimer);
   if (!$("reader").hidden) closeReader();
   if (!$("basketView").hidden) closeBasket();
   if (!$("catPop").hidden) closeCatPop();
@@ -3355,7 +3369,6 @@ document.addEventListener("keydown", (e) => {
     if (!$("editor").hidden) { closeEditor(); return; }
     if (!$("basketView").hidden) { closeBasket(); return; }
     if (!$("reader").hidden) { closeReader(); return; }
-    if (!$("preview").hidden) { closePreview(); return; }
     if (!$("stackPop").hidden) { closeStack(); return; }
     if (picks.size) { clearPicks(); return; }
     invoke("rollup_now").catch(() => {});
@@ -3369,7 +3382,7 @@ document.addEventListener("click", (e) => {
   // closed the menu; it isn't a click on the line's empty space.
   if (pointerBelowLine) return;
   if (e.target.closest(".card") || e.target.closest("#pill") || e.target.closest("#plus") ||
-      e.target.closest("#editor") || e.target.closest("#preview") || e.target.closest("#reader") || e.target.closest("#ctx") || e.target.closest("#settings") || e.target.closest("#basket") || e.target.closest("#basketView") || e.target.closest("#catPop")) return;
+      e.target.closest("#editor") || e.target.closest("#reader") || e.target.closest("#ctx") || e.target.closest("#settings") || e.target.closest("#basket") || e.target.closest("#basketView") || e.target.closest("#catPop")) return;
   if (!stage.classList.contains("up")) invoke("rollup_soft").catch(() => {});
 });
 // Track (at pointerdown, before any re-render detaches the target) whether the
@@ -3384,10 +3397,9 @@ document.addEventListener("pointerdown", (e) => {
   if (stage.classList.contains("up")) { pointerInsideLine = false; return; }
   // Only real UI counts as "inside": a click on empty rope / panel space closes the line.
   pointerInsideLine = !!(e.target.closest(".card") || e.target.closest("#pill") || e.target.closest("#plus") || e.target.closest(".knot") ||
-    e.target.closest("#editor") || e.target.closest("#preview") || e.target.closest("#reader") || e.target.closest("#ctx") || e.target.closest("#stackPop") ||
+    e.target.closest("#editor") || e.target.closest("#reader") || e.target.closest("#ctx") || e.target.closest("#stackPop") ||
     e.target.closest("#basket") || e.target.closest("#basketView") || e.target.closest("#catPop"));
 }, true);
-$("preview").addEventListener("click", (e) => { if (e.target.id === "preview") closePreview(); });
 $("reader").addEventListener("click", (e) => { if (e.target.id === "reader") closeReader(); });
 $("readerClose").addEventListener("click", closeReader);
 $("readerEdit").addEventListener("click", () => { const n = reading; closeReader(); if (n) openEditor(n); });
@@ -3441,7 +3453,7 @@ $("pinOnly").addEventListener("click", () => {
 $("searchInput").addEventListener("input", (e) => { ui.search = e.target.value; ui.page = 0; render(); });
 window.addEventListener("wheel", (e) => {
   if (stage.classList.contains("up")) return;
-  if (!$("settings").hidden || !$("preview").hidden || !$("reader").hidden || !$("editor").hidden || !$("ctx").hidden) return;
+  if (!$("settings").hidden || !$("reader").hidden || !$("editor").hidden || !$("ctx").hidden) return;
   // Over a note whose content doesn't fit, the wheel scrolls that note (never
   // flips the page, even at the end); everywhere else it flips as before.
   const nc = e.target.closest && e.target.closest(".card.note");
