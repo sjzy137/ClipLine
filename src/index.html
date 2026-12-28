@@ -64,29 +64,20 @@
   <div id="toast"></div>
 
   <!-- Note editor -->
+  <!-- Text card editor (notes are edited in windows of their own: pinnote.html) -->
   <div id="editor" hidden>
-    <div class="editor-sheet">
+    <div class="editor-sheet clip-mode">
       <div class="editor-head">
-        <div class="tints" id="tints"></div>
+        <span></span>
         <button class="editor-close" id="editorClose" title="保存并关闭 (Esc)" data-ico="x" data-ico-size="13"></button>
       </div>
-      <div class="editor-tools" id="edTools"></div>
-      <textarea id="editorBody" placeholder="写点什么…"></textarea>
-      <div id="editorPreview" class="md" hidden></div>
-      <div class="ed-att" id="edAtt" hidden></div>
+      <textarea id="editorBody"></textarea>
       <div class="link-note" id="linkNoteRow" hidden>
         <label for="linkNote" id="linkNoteLab">备注</label>
         <input id="linkNote" type="text" maxlength="100" spellcheck="false" />
         <span class="cnt" id="linkNoteCnt">0/100</span>
       </div>
-      <div class="paste-todo" id="pasteTodo" hidden>
-        <span id="pasteTodoText"></span>
-        <button id="pasteTodoGo" class="primary"></button>
-        <button id="pasteTodoX" data-ico="x" data-ico-size="12"></button>
-      </div>
       <div class="editor-foot">
-        <button id="bell" title="提醒" data-ico="bell" data-ico-size="13"><span id="bellText">提醒</span></button>
-        <button id="attAdd" title="附图" data-ico="picture" data-ico-size="13"><span id="attAddText">附图</span></button>
         <span class="hint">Ctrl+S 保存 · Esc 关闭</span>
         <button id="editorSave" class="primary">保存</button>
       </div>
@@ -157,6 +148,7 @@
   <script src="icons.js"></script>
   <script src="notice.js"></script>
   <script src="sync.js"></script>
+  <script src="common.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

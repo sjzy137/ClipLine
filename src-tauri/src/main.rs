@@ -3172,17 +3172,12 @@ fn get_reminder(label: String) -> serde_json::Value {
 }
 
 /// From a reminder card: ack | snooze | open. The main window updates the
-/// note; "open" also drops the notes line.
+/// note; "open" also opens it for editing.
 #[tauri::command]
 async fn reminder_action(app: AppHandle, label: String, id: String, action: String) -> Result<(), String> {
     REMIND_DATA.lock().unwrap().remove(&label);
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.close();
-    }
-    // With notes on several screens the page knows which one it hangs on and
-    // asks for that rope (`show_notes`).
-    if action == "open" && !split_on() {
-        drop_line(Deck::Notes, true);
     }
     let _ = app.emit("remind:action", serde_json::json!({ "id": id, "action": action }));
     Ok(())
@@ -3279,6 +3274,10 @@ async fn open_pin(
     }
     // Saved place, if it is still on a connected monitor (at least its top
     // strip, so it can be grabbed and moved).
+    // Only open to edit a note (app.js floatNote): an ordinary window with a
+    // taskbar button, until the user pins it.
+    let temp = spec.get("temp").and_then(|v| v.as_bool()).unwrap_or(false);
+    let title = spec.get("title").and_then(|v| v.as_str()).unwrap_or("ClipLine").to_string();
     let saved = geom.filter(|g| {
         g[2] > 40 && g[3] > 40 && display::list().iter().any(|m| m.contains(g[0] + g[2] / 2, g[1] + 10))
     });
@@ -3290,7 +3289,7 @@ async fn open_pin(
     PIN_SPECS.lock().unwrap().insert(label.clone(), spec);
 
     let win = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App(url.into()))
-        .title("ClipLine")
+        .title(title)
         .decorations(false)
         .transparent(true)
         // Windows would draw its border and shadow around the transparent
@@ -3298,7 +3297,7 @@ async fn open_pin(
         .shadow(false)
         .always_on_top(top.unwrap_or(true))
         .resizable(true)
-        .skip_taskbar(true)
+        .skip_taskbar(!temp)
         .visible(false)
         .focused(saved.is_none()) // restored at startup: don't steal focus
         .inner_size(lw, lh)
@@ -3318,6 +3317,10 @@ async fn open_pin(
                 place_window(&win, x, y, pw.max(1) as u32, ph.max(1) as u32);
             }
         }
+    } else if let Some(m) = native::cursor_pos().and_then(|(x, y)| display::at(x, y)).filter(|_| temp) {
+        // In the middle of the screen the pointer is on, a little higher.
+        let (pw, ph) = (((lw * m.scale) as i32).min(m.ww), ((lh * m.scale) as i32).min(m.wh));
+        place_window(&win, m.wx + (m.ww - pw) / 2, m.wy + (m.wh - ph) * 2 / 5, pw.max(1) as u32, ph.max(1) as u32);
     } else {
         let _ = win.center();
     }
@@ -3332,13 +3335,38 @@ async fn open_pin(
     Ok(label)
 }
 
-/// Double-click on a pinned note: drop the notes line and open its editor.
+/// A pinned note is about to be edited right there: make the window at least
+/// `w` × `h` logical pixels, kept inside its monitor's work area. Returns the
+/// place it had and the one it has now (`[x, y, w, h]`), or nothing when it
+/// was big enough.
 #[tauri::command]
-fn pin_open_note(app: AppHandle, id: String) {
-    if !split_on() {
-        drop_line(Deck::Notes, true);
+async fn pin_grow(window: tauri::WebviewWindow, w: f64, h: f64) -> Option<[[i32; 4]; 2]> {
+    let was = window_place(&window)?;
+    let m = display::at(was[0] + was[2] / 2, was[1] + 10)?;
+    let nw = was[2].max((w * m.scale) as i32).min(m.ww.max(was[2]));
+    let nh = was[3].max((h * m.scale) as i32).min(m.wh.max(was[3]));
+    if nw == was[2] && nh == was[3] {
+        return None;
     }
-    let _ = app.emit("pin:edit", serde_json::json!({ "id": id }));
+    let x = was[0].min(m.wx + m.ww - nw).max(m.wx);
+    let y = was[1].min(m.wy + m.wh - nh).max(m.wy);
+    place_window(&window, x, y, nw as u32, nh as u32);
+    Some([was, [x, y, nw, nh]])
+}
+
+/// Done editing: back to `was`, except for what the user changed meanwhile
+/// (`now` = where `pin_grow` had put it).
+#[tauri::command]
+async fn pin_shrink(window: tauri::WebviewWindow, was: [i32; 4], now: [i32; 4]) {
+    let Some(cur) = window_place(&window) else { return };
+    let (x, y) = if cur[..2] == now[..2] { (was[0], was[1]) } else { (cur[0], cur[1]) };
+    let (w, h) = if cur[2..] == now[2..] { (was[2], was[3]) } else { (cur[2], cur[3]) };
+    place_window(&window, x, y, w.max(1) as u32, h.max(1) as u32);
+}
+
+fn window_place(w: &tauri::WebviewWindow) -> Option<[i32; 4]> {
+    let (p, s) = (w.outer_position().ok()?, w.inner_size().ok()?);
+    Some([p.x, p.y, s.width as i32, s.height as i32])
 }
 
 /// Create (or focus) the Settings window. Must NOT be called from a
@@ -4370,8 +4398,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "clip" => toggle_deck(Deck::Clipboard),
             "notes" => toggle_deck(Deck::Notes),
             "newnote" => {
-                let rope = drop_line(Deck::Notes, true);
-                emit_rope(rope, "ui:newnote", serde_json::json!({}));
+                // It opens in a window of its own; the line stays where it is.
+                let scr = native::cursor_pos().and_then(|(x, y)| display::at(x, y)).map(|m| m.id);
+                emit_rope(main_rope(), "ui:newnote", serde_json::json!({ "scr": scr.unwrap_or_default() }));
             }
             "hang" => hang_quietly(app),
             // Same as "What you copy" in settings; kept across restarts.
@@ -5023,7 +5052,8 @@ fn main() {
             clear_skipped_update,
             open_pin,
             get_pin,
-            pin_open_note,
+            pin_grow,
+            pin_shrink,
             open_release_page,
             open_update_window,
             get_changelog,

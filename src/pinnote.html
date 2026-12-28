@@ -4,9 +4,11 @@
 <meta charset="UTF-8" />
 <title>ClipLine</title>
 <script src="look.js"></script>
+<link rel="stylesheet" href="styles.css" />
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+  /* styles.css is here for the editor and its popovers; the rules below win. */
+  html, body { margin: 0; width: auto; height: 100%; color: inherit; background: transparent; overflow: hidden;
     font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; user-select: none; -webkit-user-select: none; }
   body { padding: 12px 8px 10px; } /* as in pin.html: the pin's head and the shadow, no more */
   #card { position: relative; height: 100%; border-radius: 12px; background: var(--bg, #fffdf7); color: var(--ink, #2b2a27);
@@ -28,10 +30,30 @@
   .tx { white-space: pre-wrap; user-select: text; -webkit-user-select: text; cursor: text; }
   .rem { font-size: 12px; opacity: 0.65; margin-bottom: 6px; user-select: text; -webkit-user-select: text; cursor: text; }
   #body::-webkit-scrollbar { width: 5px; } #body::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 9px; }
-  .empty { opacity: 0.5; }
-  #toast { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; font-size: 11px;
+  .blank { opacity: 0.5; }
+  #toast { z-index: 400; position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; font-size: 11px;
     padding: 3px 10px; border-radius: 9px; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
   #toast.show { opacity: 1; }
+  #body[hidden], #ed[hidden] { display: none; }
+  .pics { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
+  .pics img { width: 52px; height: 52px; object-fit: cover; border-radius: 6px; cursor: zoom-in; box-shadow: 0 0 0 1px rgba(0,0,0,0.1); }
+  /* Editing: the tools stay in view, the category sits at the left of the strip. */
+  #card.editing #grip { height: 34px; }
+  #card.editing #tools { opacity: 1; top: 7px; right: 8px; }
+  #card.editing #copy, #card.editing #edit, #card:not(.editing) #stay, #card:not(.temp) #stay { display: none; }
+  #card.editing #toast { bottom: 58px; }
+  #card.temp ~ #pin { display: none; }
+  #tints { position: absolute; left: 10px; top: 5px; z-index: 4; }
+  #card:not(.editing) #tints { display: none; }
+  #ed { flex: 1; min-height: 0; display: flex; flex-direction: column; --editor-ink: var(--ink); }
+  #ed > * { flex: none; }
+  #ed .editor-tools { flex-wrap: wrap; padding: 2px 10px 4px; }
+  #ed #editorBody, #ed #editorPreview { flex: 1 1 0; height: auto; min-height: 60px; width: 100%; font-family: inherit; }
+  #ed .editor-foot { gap: 8px; padding: 8px 12px; }
+  #ed .editor-foot .hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ed .editor-foot button { flex: none; color: inherit; }
+  #ed .editor-foot button.primary { color: var(--on-clay); }
+  #ctx, #ctx button, #ed .paste-todo { --ink: #2b2a27; }
   /* Markdown (shared with the note cards; keep in step with styles.css / remind.html) */
   .md-h { font-weight: 650; margin: 2px 0; } .md-h1 { font-size: 1.15em; } .md-h2 { font-size: 1.08em; }
   .md-li { display: flex; gap: 6px; align-items: flex-start; }
@@ -50,12 +72,32 @@
 <body>
   <div id="card">
     <div id="grip"></div>
+    <div id="tints"></div>
     <div id="tools">
+      <button id="stay"></button>
+      <button id="edit" hidden></button>
       <button id="topBtn" class="on"></button>
       <button id="copy"></button>
       <button id="x" data-ico="x" data-ico-size="11"></button>
     </div>
     <div id="body"></div>
+    <div id="ed" hidden>
+      <div class="editor-tools" id="edTools"></div>
+      <textarea id="editorBody"></textarea>
+      <div id="editorPreview" class="md" hidden></div>
+      <div class="ed-att" id="edAtt" hidden></div>
+      <div class="paste-todo" id="pasteTodo" hidden>
+        <span id="pasteTodoText"></span>
+        <button id="pasteTodoGo" class="primary"></button>
+        <button id="pasteTodoX" data-ico="x" data-ico-size="12"></button>
+      </div>
+      <div class="editor-foot">
+        <button id="bell" data-ico="bell" data-ico-size="13"><span id="bellText"></span></button>
+        <button id="attAdd" data-ico="picture" data-ico-size="13"><span id="attAddText"></span></button>
+        <span class="hint" id="edHint"></span>
+        <button id="editorSave" class="primary"></button>
+      </div>
+    </div>
     <div id="toast"></div>
   </div>
     <svg id="pin" viewBox="0 5 40 43" xmlns="http://www.w3.org/2000/svg">
@@ -79,13 +121,18 @@
         <path d="M12.6,25.8 Q16.5,24.2 20.6,24.7" stroke="#fff" stroke-opacity="0.55" stroke-width="1" fill="none" stroke-linecap="round"/>
       </g>
     </svg>
+  <div id="ctx" hidden></div>
 <script src="md.js"></script>
+<script src="notice.js"></script>
+<script src="common.js"></script>
 <script src="pinwin.js"></script>
 <script src="icons.js"></script>
 <script>
   LOOK.follow(); // the pin and the button keep up with the settings
-  /* A text card (a snapshot of its text; the magnifier opens it too) or a note (live: the line window
-   * sends its content as pin:data whenever it changes) pinned to the desktop. */
+  /* A text card (a snapshot of its text; the magnifier opens it too) or a note
+   * (live: the line window sends its content as pin:data whenever it changes).
+   * Notes are edited right here (noteedit.js). A window opened just for that
+   * is `temp`: it closes when done, unless it is pinned with "stay". */
   const T = window.__TAURI__;
   const invoke = T.core.invoke;
   const $ = (id) => document.getElementById(id);
@@ -93,19 +140,30 @@
     zh: { top: "置顶", topOn: "已置顶：点一下取消，可被其他窗口盖住", topOff: "没有置顶：点一下让它总在最上面", copy: "复制", copied: "已复制", close: "取下（Esc）", empty: "（空）", edit: "双击编辑" },
     en: { top: "On top", topOn: "Stays on top — click to let other windows cover it", topOff: "Not on top — click to keep it above other windows", copy: "Copy", copied: "Copied", close: "Unpin (Esc)", empty: "(empty)", edit: "Double-click to edit" },
   };
-  let tr = L.zh, spec = {}, body = "";
-
+  let tr = L.zh, spec = {}, temp = false, cfg = {};
+  const state = { cats: [] };
+  // What common.js expects of a page.
+  function refreshModal() {}
+  const dragSuppressed = () => false;
+  function toast(m) { const el = $("toast"); el.textContent = m; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), Math.max(1200, m.length * 90)); }
+</script>
+<script src="noteedit.js"></script>
+<script>
   function applyLang(lang) {
-    tr = L[lang === "en" ? "en" : "zh"];
-    document.documentElement.lang = lang === "en" ? "en" : "zh";
-    $("topBtn").textContent = tr.top; $("copy").textContent = tr.copy; $("x").title = tr.close;
+    LANG = lang === "en" ? "en" : "zh";
+    tr = L[LANG];
+    document.documentElement.lang = LANG;
+    $("topBtn").textContent = tr.top; $("copy").textContent = tr.copy;
+    $("edit").textContent = t("edit"); $("stay").textContent = t("edStay"); $("stay").title = t("edStayTip");
     drawTop();
   }
-  function drawTop() { $("topBtn").classList.toggle("on", PW.top); $("topBtn").title = PW.top ? tr.topOn : tr.topOff; }
-  function toast(m) { const el = $("toast"); el.textContent = m; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 1200); }
+  function drawTop() {
+    $("topBtn").classList.toggle("on", PW.top); $("topBtn").title = PW.top ? tr.topOn : tr.topOff;
+    $("x").title = editing ? t("edDoneTip") : tr.close;
+  }
 
   function draw() {
-    const el = $("body"), top = el.scrollTop;
+    const el = $("body"), top = el.scrollTop, body = note.body || "";
     if (spec.kind === "text") {
       el.className = "text";
       el.innerHTML = "";
@@ -115,67 +173,136 @@
     } else {
       el.className = "note";
       el.title = tr.edit;
-      if (!(body || "").trim()) { el.innerHTML = `<div class="empty">${MD.esc(tr.empty)}</div>`; return; }
-      el.innerHTML = MD.render(body, { from: 0 });
-      el.querySelectorAll("a.md-a").forEach((a) => a.addEventListener("click", (e) => {
-        e.preventDefault(); e.stopPropagation();
-        const u = a.dataset.href || ""; invoke("open_url", { url: /^https?:\/\//i.test(u) ? u : "http://" + u }).catch(() => {});
-      }));
+      el.innerHTML = body.trim() ? MD.render(body, { from: 0 }) : noteAtt(note).length ? "" : `<div class="blank">${MD.esc(tr.empty)}</div>`;
+      wireLinks(el);
       el.querySelectorAll(".box").forEach((b) => b.addEventListener("click", (e) => {
         e.stopPropagation();
         const idx = parseInt(b.dataset.idx, 10);
-        const line = String(body).split("\n")[idx];
+        const line = body.split("\n")[idx];
         const nb = MD.toggle(body, idx);
         if (nb === body) return;
-        body = nb;
+        note.body = base.body = nb;
         T.event.emit("remind:toggle", { id: spec.ref || "", idx, line }).catch(() => {});
         draw();
       }));
+      if (noteAtt(note).length) {
+        const d = document.createElement("div"); d.className = "pics";
+        noteAtt(note).forEach((a) => { const i = document.createElement("img"); i.src = a.thumb || ""; i.title = t("attOpen"); i.draggable = false; i.onclick = () => openAtt(a); d.appendChild(i); });
+        el.appendChild(d);
+      }
     }
     el.scrollTop = top;
   }
 
+  /* ---------- editing ---------- */
+  function showMode() {
+    $("card").classList.toggle("editing", !!editing); $("card").classList.toggle("temp", temp);
+    $("body").hidden = !!editing; $("ed").hidden = !editing;
+    drawTop();
+  }
+  async function startEdit(o) {
+    if (editing || spec.kind !== "note") return;
+    openNoteEditor(o); showMode();
+    if (!temp) await PW.grow(450, 350);
+  }
+  let ending = false;
+  async function endEdit() {
+    if (!editing || ending) return;
+    ending = true;
+    while (attBusy) await new Promise((r) => setTimeout(r, 60)); // a picture is still being saved
+    await closeNoteEditor();
+    ending = false;
+    if (temp) { PW.close(); return; }
+    showMode(); draw();
+    await PW.shrink();
+  }
+  /* A window that was only open for editing stays as a desktop pin. */
+  async function stay() {
+    if (!temp) return;
+    if (editing) note.body = $("editorBody").value;
+    if (!(note.body || "").trim() && !noteAtt(note).length) { toast(t("edEmpty")); return; }
+    await sendNote(false); // a new note is hung up first
+    temp = false;
+    PW.hello(spec);
+    try { await PW.win.setSkipTaskbar(true); } catch (e) {}
+    await endEdit(); showMode();
+  }
+
   (async () => {
     spec = await PW.spec();
-    let cfg = {};
+    temp = !!spec.temp;
     try { cfg = JSON.parse(await invoke("get_settings")) || {}; } catch (e) {}
+    applyFont(cfg);
     applyLang(cfg.lang === "auto" ? cfg.sys_lang : cfg.lang);
-    PW.hello(spec); drawTop();
-    if (spec.kind === "text") { body = spec.text || ""; draw(); return; }
+    if (temp) PW.start(spec); else PW.hello(spec);
+    drawTop(); showMode();
+    if (spec.kind === "text") { note.body = spec.text || ""; draw(); return; }
+    $("edit").hidden = false;
     // A note: ask the line window for its content and follow its changes.
+    let first = true;
     await T.event.listen("pin:data", (ev) => {
       const p = ev.payload || {};
       if (p.label !== PW.label) return;
-      if (p.gone) { PW.close(); return; }
-      if (p.bg) $("card").style.setProperty("--bg", p.bg);
-      if (p.ink) $("card").style.setProperty("--ink", p.ink);
+      if (p.gone) { editing = null; PW.close(); return; }
       if (p.lang) applyLang(p.lang);
-      body = p.body || ""; draw();
+      state.cats = p.cats || [];
+      takeNote(p);
+      const tt = tintOf(note.tint);
+      $("card").style.setProperty("--bg", tt.bg); $("card").style.setProperty("--ink", tt.ink);
+      if (!editing) draw();
+      if (!first) return;
+      first = false;
+      if (spec.edit) startEdit({ caret0: spec.caret0 });
+      if (spec.say) toast(spec.say);
     });
+    await T.event.listen("pin:editnow", (ev) => { if ((ev.payload || {}).label === PW.label) startEdit(); });
+    await T.event.listen("pin:stay", (ev) => { if ((ev.payload || {}).label === PW.label) stay(); });
+    await T.event.listen("settings:changed", async () => { try { cfg = JSON.parse(await invoke("get_settings")) || cfg; applyFont(cfg); } catch (e) {} });
     T.event.emit("pin:want", { label: PW.label }).catch(() => {});
+    // Alt+F4 or the taskbar's "Close window": keep what was typed.
+    PW.win.onCloseRequested(async () => { await closeNoteEditor(); }).catch(() => {});
+    // Pictures dropped from Explorer while editing.
+    try {
+      T.webview.getCurrentWebview().onDragDropEvent((ev) => {
+        const p = ev.payload || {};
+        if (p.type === "drop" && editing) attachPaths((p.paths || []).filter((x) => IMG_EXT.test(x)));
+      });
+    } catch (e) {}
   })();
 
   // Move by the top strip or anywhere that is not text to select, a box, a
   // link or the scrollbar.
   function grab(e) {
     if (e.button !== 0 || e.detail > 1) return;
-    if (e.target.closest("#tools, .box, a.md-a")) return;
+    if (e.target.closest("#tools, .box, a.md-a, .pics img")) return;
     if (e.target.closest(".tx, .rem")) return;
     if (e.target === $("body") && e.offsetX >= $("body").clientWidth) return;
     try { PW.win.startDragging(); } catch (x) {}
   }
   $("grip").addEventListener("mousedown", grab);
   $("body").addEventListener("mousedown", grab);
-  $("body").addEventListener("dblclick", (e) => {
-    if (spec.kind !== "note" || e.target.closest(".box, a.md-a")) return;
-    invoke("pin_open_note", { id: spec.ref || "" }).catch(() => {});
-  });
-  $("topBtn").onclick = async () => { await PW.setTop(!PW.top); drawTop(); };
+  // So do the gaps in the editor's toolbar and bottom row.
+  ["edTools", "edHint"].forEach((id) => $(id).addEventListener("mousedown", (e) => { if (!e.target.closest("button")) grab(e); }));
+  $("body").addEventListener("dblclick", (e) => { if (!e.target.closest(".box, a.md-a, .pics img")) startEdit(); });
+  $("edit").onclick = () => startEdit();
+  $("stay").onclick = stay;
+  $("editorSave").onclick = endEdit;
+  $("topBtn").onclick = async () => { await PW.setTop(!PW.top); drawTop(); if (temp) PW.remember(); };
   $("copy").onclick = () => {
-    invoke("copy_text", { text: body }).then(() => toast(tr.copied)).catch(() => {});
+    invoke("copy_text", { text: note.body || "" }).then(() => toast(tr.copied)).catch(() => {});
   };
-  $("x").onclick = () => PW.close();
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") PW.close(); });
+  $("x").onclick = () => (editing ? endEdit() : PW.close());
+  window.addEventListener("resize", () => { if (temp) PW.remember(); });
+  window.addEventListener("blur", () => { if (editing) sendNote(false); });
+  document.addEventListener("pointerdown", (e) => { if (!$("ctx").hidden && !e.target.closest("#ctx")) hideCtx(); }, true);
+  window.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // Esc closes the input method's list first
+    if (e.key === "Escape") {
+      if (!$("ctx").hidden) hideCtx();
+      else if (editing) endEdit();
+      else PW.close();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); endEdit(); }
+  });
 </script>
 </body>
 </html>
