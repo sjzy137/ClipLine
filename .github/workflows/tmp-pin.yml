@@ -25,7 +25,6 @@ jobs:
         run: |
           Invoke-WebRequest https://github.com/sjzy137/ClipLine/releases/download/v1.26.0/ClipLine_1.26.0_portable_x64.exe -OutFile old.exe
           Copy-Item src-tauri/target/release/clipline.exe new.exe
-          ./tools/tmp/run.ps1 old.exe old
           ./tools/tmp/run.ps1 new.exe new
       - uses: actions/upload-artifact@v7
         if: always()

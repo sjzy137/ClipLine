@@ -37,7 +37,7 @@ function Shot($n) {
   $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $s.Width,$s.Height
   $q=[Drawing.Graphics]::FromImage($i); $q.CopyFromScreen(0,0,0,0,$i.Size); $q.Dispose(); $i.Save("$pwd\$tag-$n.png"); $i.Dispose()
 }
-function Drag($x,$y,$dx,$dy) {
+function Drag([int]$x,[int]$y,[int]$dx,[int]$dy) {
   [U]::SetCursorPos($x,$y)|Out-Null; Start-Sleep -Milliseconds 400; [U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 300
   1..10 | % { [U]::SetCursorPos($x+[int]($dx*$_/10),$y+[int]($dy*$_/10))|Out-Null; Start-Sleep -Milliseconds 60 }
   [U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep 1
@@ -51,7 +51,7 @@ if ($tag -eq "new") {
   Drag ($x+60) ($y+24) -200 -220; "after drag by the strip: $(Txt)"; Txt | Out-Null; $x=[int]$r[0]; $y=[int]$r[1]
   Drag ($x+$w-2) ($y+[int]($h/2)) 80 0; "after drag of the right edge: $(Txt)"
   [U]::SetCursorPos(1000,700)|Out-Null; Shot 2
-  while (((Get-Date)-$t0).TotalSeconds -lt 40) { Start-Sleep 1 }
+  while (((Get-Date)-$t0).TotalSeconds -lt 42) { Start-Sleep 1 }
   "after a second click: $([U]::Wins($p.Id))"; "desk: $((Get-Content "$d\data.json" -Raw | ConvertFrom-Json).desk | ConvertTo-Json -Compress -Depth 6)"
 }
 Stop-Process -Id $p.Id -Force; Stop-Process -Id $bg.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 3
