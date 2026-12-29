@@ -58,20 +58,19 @@ $edit = [W]::FindWindowEx($nh,[IntPtr]::Zero,"Edit",$null)
 
 function Spot($css) { Cmd ("where " + $css.Replace("#","~")); $p = (Get-Clipboard -Raw).Trim(); "where $css = $p" | Out-Host; $q = $p.Split(" "); ,@([int]$q[1],[int]$q[2]) }
 function Click($css) { $p = Spot $css; [void][W]::SetCursorPos($p[0]-25,$p[1]-25); Start-Sleep -m 250; [void][W]::SetCursorPos($p[0],$p[1]); Start-Sleep -m 250; [W]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 60; [W]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 700 }
-"--- A real clicks: text into Notepad"
+
+function Now($w) { "$w front = " + [W]::Title([W]::GetForegroundWindow()) }
+"--- A collage"
 Front $nh; Hot 0x43; Start-Sleep 2
-Click "#cards .card[data-id=t2] .pick"; Click "#cards .card[data-id=t1] .card-body"; Shot "picked"; Click "#pkActs .main"; Start-Sleep 2
-"notepad = [" + [W]::Text($edit).Replace("`r","\r").Replace("`n","\n") + "]"; "front now = " + [W]::Title([W]::GetForegroundWindow())
-"--- B real clicks: collage"
-Front $nh; Hot 0x43; Start-Sleep 2
-Click "#cards .card[data-id=t1] .pick"; Click "#cards .card[data-id=p1] .card-body"; Click "#cards .card[data-id=t2] .card-body"; Click "#pkActs .pillbtn"; Start-Sleep 7; Shot "collage2"
-"front now = " + [W]::Title([W]::GetForegroundWindow())
-Stop-Process -Id $wp.Id -Force
-"--- C files into a folder"
-$to = "C:\tmp-to"; New-Item -ItemType Directory -Force $to | Out-Null
-explorer.exe $to; Start-Sleep 5; "front = " + [W]::Title([W]::GetForegroundWindow())
-Hot 0x43; Start-Sleep 2; Cmd "pick f1,f2"; Shot "files"; Click "#pkActs .main"; Start-Sleep 4; Shot "folder"
-"folder = " + ((Get-ChildItem $to | % Name) -join ", ")
+Click "#cards .card[data-id=t1] .pick"; Click "#cards .card[data-id=p1] .card-body"; Click "#cards .card[data-id=t2] .card-body"; Click "#pkActs .pillbtn"; Start-Sleep 6; Now "collage"; Shot "collage3"
+"--- B again, with the window open"
+Front $nh; Hot 0x43; Start-Sleep 2; Click "#cards .card[data-id=p2] .pick"; Click "#pkActs .pillbtn"; Start-Sleep 3; Now "collage add"
+"--- C settings from the gear"
+Front $nh; Hot 0x43; Start-Sleep 2; Click "#gear"; Start-Sleep 5; Now "settings"; [void][W]::SetCursorPos(500,600); Start-Sleep 2; Now "settings later"
+"--- D merged note, typing goes there"
+Front $nh; Hot 0x4E; Start-Sleep 2; Click "#cards .card[data-id=n2] .pick"; Click "#cards .card[data-id=n1] .card-body"; Click "#pkActs .main"; Start-Sleep 5; Now "merged"; [void][W]::SetCursorPos(900,650); Start-Sleep 2; Now "merged later"
+[System.Windows.Forms.SendKeys]::SendWait("typed "); Start-Sleep 2; Shot "typed"
+"notepad = [" + [W]::Text($edit) + "]"
 $j = Get-Content "$d\data.json" -Raw | ConvertFrom-Json
-"clips = " + (($j.clips | % { $_.id + ":" + $_.vis }) -join ", ")
+"notes = " + (($j.notes | % { $_.body.Replace("`n","/") }) -join " || ")
 Stop-Process -Id $app.Id -Force
