@@ -56,8 +56,8 @@ $wp.Refresh(); $np.Refresh(); $wh = $wp.MainWindowHandle; $nh = $np.MainWindowHa
 $edit = [W]::FindWindowEx($nh,[IntPtr]::Zero,"Edit",$null)
 
 
-function Where($css) { Cmd ("where " + $css.Replace("#","~")); $p = (Get-Clipboard -Raw).Trim(); "where $css = $p" | Out-Host; $q = $p.Split(" "); ,@([int]$q[1],[int]$q[2]) }
-function Click($css) { $p = Where $css; [void][W]::SetCursorPos($p[0]-25,$p[1]-25); Start-Sleep -m 250; [void][W]::SetCursorPos($p[0],$p[1]); Start-Sleep -m 250; [W]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 60; [W]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 700 }
+function Spot($css) { Cmd ("where " + $css.Replace("#","~")); $p = (Get-Clipboard -Raw).Trim(); "where $css = $p" | Out-Host; $q = $p.Split(" "); ,@([int]$q[1],[int]$q[2]) }
+function Click($css) { $p = Spot $css; [void][W]::SetCursorPos($p[0]-25,$p[1]-25); Start-Sleep -m 250; [void][W]::SetCursorPos($p[0],$p[1]); Start-Sleep -m 250; [W]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 60; [W]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 700 }
 "--- A real clicks: text into Notepad"
 Front $nh; Hot 0x43; Start-Sleep 2
 Click "#cards .card[data-id=t2] .pick"; Click "#cards .card[data-id=t1] .card-body"; Shot "picked"; Click "#pkActs .main"; Start-Sleep 2
