@@ -300,6 +300,7 @@ function addClip(item, byHand) {
     if (c === "pick") a.trim().split(",").forEach((id) => togglePick(id));
     else if (c === "go") document.querySelector("#pkActs .main").click();
     else if (c === "collage") openCollage(pickList());
+    else if (c === "where") { const r = document.querySelector(a.trim().replace(/~/g, "#")).getBoundingClientRect(), k = devicePixelRatio; invoke("copy_text", { text: "at " + Math.round((r.left + r.width / 2) * k) + " " + Math.round((r.top + r.height / 2) * k) }); }
     else if (c === "unmerge") unmerge([...merges.keys()][0]);
     else if (c === "sep") { pickSep = a.trim(); fillPickBar(); }
     return;
