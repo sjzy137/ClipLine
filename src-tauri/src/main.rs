@@ -949,8 +949,12 @@ fn rollup(rope: &'static Rope) {
     rollup_ex(rope, true);
 }
 
-fn rollup_all() {
-    live_ropes().for_each(rollup);
+/// A window of our own was just opened from the line: the line makes way, and
+/// the new window keeps the focus. Call it *after* opening the window. The
+/// other way round the focus went back to the program used before, and the
+/// new window came up behind it.
+fn make_way() {
+    live_ropes().for_each(|r| rollup_ex(r, false));
 }
 
 /// `restore = false` after dropping something into another app: that app
@@ -2722,7 +2726,6 @@ async fn finish_shot(app: AppHandle, x: u32, y: u32, w: u32, h: u32, action: Str
 /// Annotation editor for an image (its own window).
 #[tauri::command]
 async fn annotate_image(app: AppHandle, path: String, w: Option<u32>, h: Option<u32>) -> Result<(), String> {
-    rollup_all();
     let label = format!("ann{}", now_ms());
     PIN_PATHS.lock().unwrap().insert(label.clone(), path);
     let (mut iw, mut ih) = (w.unwrap_or(800) as f64, h.unwrap_or(600) as f64);
@@ -2737,6 +2740,7 @@ async fn annotate_image(app: AppHandle, path: String, w: Option<u32>, h: Option<
         .center()
         .build()
         .map_err(|e| e.to_string())?;
+    make_way();
     Ok(())
 }
 
@@ -2772,13 +2776,13 @@ static COLLAGE_INIT: Lazy<Mutex<Vec<serde_json::Value>>> = Lazy::new(|| Mutex::n
 /// when the window is already open they are added to it (`collage:add`).
 #[tauri::command]
 async fn open_collage(app: AppHandle, items: Option<Vec<serde_json::Value>>) -> Result<(), String> {
-    rollup_all();
     let items = items.unwrap_or_default();
     if let Some(w) = app.get_webview_window("collage") {
         if !items.is_empty() {
             let _ = app.emit("collage:add", items);
         }
         bring_up(&w);
+        make_way();
         return Ok(());
     }
     *COLLAGE_INIT.lock().unwrap() = items;
@@ -2791,6 +2795,7 @@ async fn open_collage(app: AppHandle, items: Option<Vec<serde_json::Value>>) -> 
         .center()
         .build()
         .map_err(|e| e.to_string())?;
+    make_way();
     Ok(())
 }
 
@@ -2894,7 +2899,6 @@ static OCR_VIEW: Lazy<Mutex<Option<OcrView>>> = Lazy::new(|| Mutex::new(None));
 /// ("ocr:text", from the page).
 #[tauri::command]
 async fn ocr_to_line(app: AppHandle, path: String) -> Result<(), String> {
-    rollup_all();
     let id = format!("o{}", now_ms());
     let job = {
         let (app, id, path) = (app.clone(), id.clone(), path.clone());
@@ -2910,6 +2914,7 @@ async fn ocr_to_line(app: AppHandle, path: String) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("ocr") {
         let _ = app.emit_to("ocr", "ocr:data", ());
         bring_up(&w);
+        make_way();
         return Ok(());
     }
     let en = tray_is_en(&SETTINGS.lock().unwrap().clone());
@@ -2931,6 +2936,7 @@ async fn ocr_to_line(app: AppHandle, path: String) -> Result<(), String> {
     }
     let _ = w.show();
     let _ = w.set_focus();
+    make_way();
     Ok(())
 }
 
@@ -3472,7 +3478,9 @@ fn create_settings_window(app: &AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 async fn open_settings(app: AppHandle) -> Result<(), String> {
-    create_settings_window(&app)
+    create_settings_window(&app)?;
+    make_way();
+    Ok(())
 }
 
 #[tauri::command]

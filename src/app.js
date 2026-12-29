@@ -2856,7 +2856,7 @@ $("setClose").addEventListener("click", closeSettings);
 $("editorClose").addEventListener("click", closeEditor);
 $("editorSave").addEventListener("click", closeEditor);
 $("plus").addEventListener("click", () => (ui.deck === "clipboard" ? hangClipboard() : newNote()));
-$("gear").addEventListener("click", () => { invoke("rollup_soft").catch(() => {}); invoke("open_settings").catch(() => {}); });
+$("gear").addEventListener("click", () => { invoke("open_settings").catch(() => {}); });
 $("prev").addEventListener("click", () => { ui.page--; render(); });
 $("next").addEventListener("click", () => { ui.page++; render(); });
 $("pinOnly").addEventListener("click", () => {
