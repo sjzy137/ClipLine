@@ -1,0 +1,17 @@
+name: tmp
+on: { push: { branches: [tmp-picks] } }
+jobs:
+  t:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, package-manager-cache: false }
+      - run: npm install -g @tauri-apps/cli@^2
+      - run: tauri build --no-bundle
+        working-directory: src-tauri
+      - shell: powershell
+        run: ./tools/tmp.ps1

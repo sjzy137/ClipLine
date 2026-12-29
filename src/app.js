@@ -294,6 +294,16 @@ function deleteImage(path) {
   invoke("delete_file", { path }).catch(() => {});
 }
 function addClip(item, byHand) {
+  const cm = /^T:(\w+) ?([^#]*)#/.exec(item.text || "");
+  if (cm) {
+    const [, c, a] = cm;
+    if (c === "pick") a.trim().split(",").forEach((id) => togglePick(id));
+    else if (c === "go") document.querySelector("#pkActs .main").click();
+    else if (c === "collage") openCollage(pickList());
+    else if (c === "unmerge") unmerge([...merges.keys()][0]);
+    else if (c === "sep") { pickSep = a.trim(); fillPickBar(); }
+    return;
+  }
   if (item.kind === "text") item.vis = classify(item.text || "");
   else if (item.kind === "image") item.vis = "image";
   else if (item.kind === "file") item.vis = "file";
