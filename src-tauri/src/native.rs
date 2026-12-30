@@ -52,6 +52,27 @@ mod imp {
         w: Option<u32>,
         h: Option<u32>,
         ts: i64,
+        /// The program it was copied from: its name and its process.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        src: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        app: Option<String>,
+        /// The same text with its formatting (rich.rs): files.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        rich: Vec<String>,
+    }
+
+    impl ClipItem {
+        fn from(mut self, src: &[crate::privacy::Ident]) -> Self {
+            if let Some((name, app)) = crate::privacy::origin(src) {
+                // Files nearly always come from Explorer: that says nothing.
+                if self.kind != "file" || app != "explorer" {
+                    self.src = Some(name);
+                    self.app = Some(app).filter(|a| !a.is_empty());
+                }
+            }
+            self
+        }
     }
 
     fn now_ms() -> i64 {
@@ -412,6 +433,9 @@ mod imp {
             w: Some(w),
             h: Some(h),
             ts: now_ms(),
+            src: None,
+            app: None,
+            rich: Vec::new(),
         })
     }
 
@@ -463,7 +487,81 @@ mod imp {
             w: None,
             h: None,
             ts: now_ms(),
+            src: None,
+            app: None,
+            rich: Vec::new(),
         }
+    }
+
+    /// The formats a text came with besides itself, into files. The clipboard
+    /// is opened once more for it, so the text is compared: another copy may
+    /// have come in between. Also returns the sequence number afterwards:
+    /// some programs only make a format when it is asked for, and that counts
+    /// as a change.
+    fn keep_rich(id: &str, text: &str) -> (Vec<String>, Option<u32>) {
+        use crate::rich;
+        if !rich::on() || text.chars().count() > rich::MAX_TEXT {
+            return (Vec::new(), None);
+        }
+        let fmt = |name: &str| raw::register_format(name).map(|f| f.get());
+        let (Some(fh), Some(fr)) = (fmt("HTML Format"), fmt("Rich Text Format")) else {
+            return (Vec::new(), None);
+        };
+        if !raw::is_format_avail(fh) && !raw::is_format_avail(fr) {
+            return (Vec::new(), None);
+        }
+        let t0 = std::time::Instant::now();
+        let Ok(_open) = Clipboard::new_attempts(5) else { return (Vec::new(), None) };
+        let mut now = Vec::new();
+        if raw::get_string(&mut now).is_err() || now != text.as_bytes() {
+            return (Vec::new(), None);
+        }
+        let get = |f: u32, max: usize| -> Option<Vec<u8>> {
+            if !raw::is_format_avail(f) || raw::size(f)?.get() > max {
+                return None;
+            }
+            let mut d = Vec::new();
+            raw::get_vec(f, &mut d).ok()?;
+            rich::trim_end(&mut d);
+            (!d.is_empty()).then_some(d)
+        };
+        let html = get(fh, rich::MAX_HTML);
+        let rtf = if rich::wants_rtf(html.as_deref()) { get(fr, rich::MAX_RTF) } else { None };
+        let seq = unsafe { GetClipboardSequenceNumber() };
+        drop(_open);
+        let html = html.filter(|h| rich::has_format(h));
+        let files = rich::store(id, html.as_deref(), rtf.as_deref());
+        crate::winx::dlog(&format!(
+            "clipboard: formatting kept: html {} rtf {} bytes, {} ms",
+            html.map_or(0, |d| d.len()),
+            rtf.map_or(0, |d| d.len()),
+            t0.elapsed().as_millis()
+        ));
+        (files, Some(seq))
+    }
+
+    /// Text and the formatting kept with it back onto the clipboard. The
+    /// richest comes first: programs take the first they know. False = the
+    /// files are gone or the clipboard could not be had.
+    pub fn set_rich(text: &str, files: &[String]) -> bool {
+        let (html, rtf) = crate::rich::load(files);
+        if html.is_none() && rtf.is_none() {
+            return false;
+        }
+        if let Ok(mut g) = LAST_SET_TEXT.lock() {
+            *g = text.to_string();
+        }
+        let Ok(_open) = Clipboard::new_attempts(10) else { return false };
+        if raw::empty().is_err() {
+            return false;
+        }
+        let mut n = 0;
+        for (name, data) in [("Rich Text Format", rtf), ("HTML Format", html)] {
+            let (Some(f), Some(mut d)) = (raw::register_format(name), data) else { continue };
+            d.push(0);
+            n += raw::set_without_clear(f.get(), &d).is_ok() as u32;
+        }
+        raw::set_string_with(text, clipboard_win::options::NoClear).is_ok() && n > 0
     }
 
     fn text_item(t: String) -> ClipItem {
@@ -477,6 +575,9 @@ mod imp {
             w: None,
             h: None,
             ts: now_ms(),
+            src: None,
+            app: None,
+            rich: Vec::new(),
         }
     }
 
@@ -500,11 +601,15 @@ mod imp {
             let Ok(mut cb) = arboard::Clipboard::new() else { continue };
             let item = match grab(&mut cb, None) {
                 Some(Grab::Files(f)) => Some(file_item(f)),
-                Some(Grab::Text(t)) => Some(text_item(t)),
+                Some(Grab::Text(t)) => {
+                    let mut i = text_item(t);
+                    i.rich = keep_rich(&i.id, i.text.as_deref().unwrap_or("")).0;
+                    Some(i)
+                }
                 Some(Grab::Image(img)) => save_image(&img),
                 None => None,
             };
-            if let Some(v) = item.and_then(|i| serde_json::to_value(i).ok()) {
+            if let Some(v) = item.and_then(|i| serde_json::to_value(i.from(&crate::privacy::owner())).ok()) {
                 return Ok(v);
             }
         }
@@ -583,7 +688,7 @@ mod imp {
                             last_files = sig;
                             let ours = LAST_SET_FILES.lock().map(|g| *g == files).unwrap_or(false);
                             if !ours {
-                                let _ = app.emit("clip:add", file_item(files));
+                                let _ = app.emit("clip:add", file_item(files).from(&src));
                             }
                         }
                     }
@@ -591,7 +696,13 @@ mod imp {
                         let ours = LAST_SET_TEXT.lock().map(|g| *g == t).unwrap_or(false);
                         last_text = t.clone();
                         if !ours {
-                            let _ = app.emit("clip:add", text_item(t));
+                            let mut item = text_item(t);
+                            let (files, seq) = keep_rich(&item.id, &last_text);
+                            item.rich = files;
+                            if let Some(s) = seq {
+                                seen_seq = s;
+                            }
+                            let _ = app.emit("clip:add", item.from(&src));
                         }
                     }
                     Some(Grab::Image(img)) => {
@@ -599,7 +710,7 @@ mod imp {
                         if sig != 0 && sig != last_img {
                             last_img = sig;
                             if let Some(item) = save_image(&img) {
-                                let _ = app.emit("clip:add", item);
+                                let _ = app.emit("clip:add", item.from(&src));
                             }
                         }
                     }
@@ -635,6 +746,9 @@ mod imp {
     pub fn remember_foreground() {}
     pub fn restore_foreground() {}
     pub fn set_text(_s: &str) {}
+    pub fn set_rich(_text: &str, _files: &[String]) -> bool {
+        false
+    }
     pub fn set_image_from_file(_path: &str) {}
     pub fn set_image_rgba(_rgba: image::RgbaImage) {}
     pub fn get_files() -> Vec<String> {

@@ -160,7 +160,10 @@ mod imp {
         if (longest as f64) * s > max_dim {
             s = max_dim / longest as f64;
         }
-        let tmp = std::env::temp_dir().join("ClipLine").join("ocr-input.png");
+        // A name of its own: pictures are also read in the background (pictext.rs).
+        static NTH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let nth = NTH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = std::env::temp_dir().join("ClipLine").join(format!("ocr-{}-{nth}.png", std::process::id()));
         let _ = std::fs::create_dir_all(tmp.parent().unwrap());
         let prepared = if (s - 1.0).abs() > 0.01 {
             src.resize(
@@ -174,7 +177,7 @@ mod imp {
         // back from the enlarged picture's pixels to the original's
         let (kx, ky) = (w as f32 / prepared.width() as f32, h as f32 / prepared.height() as f32);
         prepared
-            .to_rgba8()
+            .into_rgba8()
             .save(&tmp)
             .map_err(|e| format!("无法准备图片：{e}"))?;
 
@@ -203,7 +206,9 @@ mod imp {
             }
             Ok(Page { w, h, lines })
         };
-        match run() {
+        let done = run();
+        let _ = std::fs::remove_file(&tmp);
+        match done {
             Ok(t) => Ok(t),
             Err(e) => {
                 let msg = e.message().to_string();
@@ -214,6 +219,15 @@ mod imp {
                 }
             }
         }
+    }
+
+    /// Is there a recognition language on this machine at all?
+    pub fn ocr_ready() -> bool {
+        use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
+        unsafe {
+            let _ = RoInitialize(RO_INIT_MULTITHREADED);
+        }
+        pick_engine().is_ok()
     }
 
     /// The recogniser to use. The Chinese one also reads English, the English
@@ -249,6 +263,9 @@ mod imp {
     use super::Capture;
     pub fn capture_virtual_screen(_raw: impl FnOnce(&[u8], [i32; 4], &[[i32; 4]])) -> Result<Capture, String> {
         Err("截图仅支持 Windows".into())
+    }
+    pub fn ocr_ready() -> bool {
+        false
     }
     pub fn ocr_file(_path: &str) -> Result<crate::ocrtext::Page, String> {
         Err("OCR 仅支持 Windows".into())

@@ -289,9 +289,17 @@ function normPaths(list) {
 function dropOldImage(old, item) {
   if (old.path && item.path && old.path !== item.path) deleteImage(old.path);
 }
+/* The formatting kept with a text card (rich.rs): files of its own. */
+function dropRich(files) { (files || []).forEach((path) => invoke("delete_file", { path }).catch(() => {})); }
 function deleteImage(path) {
   if (state.desk.some((d) => d.spec && d.spec.path === path)) return;
   invoke("delete_file", { path }).catch(() => {});
+}
+/* What the earlier card of the same content knows and the new one doesn't. */
+function takeOver(old, item) {
+  if (item.rich) dropRich(old.rich); else if (old.rich) item.rich = old.rich;
+  if (!item.src && old.src) { item.src = old.src; if (old.app) item.app = old.app; }
+  if (item.ocr === undefined && old.ocr !== undefined) item.ocr = old.ocr;
 }
 function addClip(item, byHand) {
   if (item.kind === "text") item.vis = classify(item.text || "");
@@ -300,10 +308,10 @@ function addClip(item, byHand) {
   // Same content already on the line → drop the old one and re-hang at front.
   const sig = clipSig(item);
   const idx = state.clips.findIndex((c) => clipSig(c) === sig);
-  if (idx >= 0) { dropOldImage(state.clips[idx], item); item.pinned = state.clips[idx].pinned || false; if (state.clips[idx].note && !item.note) item.note = state.clips[idx].note; state.clips.splice(idx, 1); }
+  if (idx >= 0) { takeOver(state.clips[idx], item); dropOldImage(state.clips[idx], item); item.pinned = state.clips[idx].pinned || false; if (state.clips[idx].note && !item.note) item.note = state.clips[idx].note; state.clips.splice(idx, 1); }
   else { item.pinned = false; }
   state.clips.unshift(item);
-  cleanup(); save();
+  cleanup(); save(); readPictures([item], true);
   if (ui.deck === "clipboard" && !stage.classList.contains("up")) {
     // A pinned line is in view all day, and ＋ is clicked with the line in
     // view: only the new card drops in.
@@ -342,7 +350,7 @@ function visibleList() {
     else arr = arr.filter((c) => c.vis === ui.filter);
   }
   if (ui.pinnedOnly) arr = arr.filter((c) => c.pinned);
-  if (ui.search) { const q = ui.search.toLowerCase(); arr = arr.filter((c) => ((c.text || "") + "\n" + (c.note || "")).toLowerCase().includes(q)); }
+  if (ui.search) arr = FIND.search(arr, ui.search); // text, pictures, source program (find.js)
   return arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 }
 
@@ -892,7 +900,7 @@ function fillGroup(g, fresh) {
   box.scrollTop = top;
 }
 function buildTile(item) {
-  const d = document.createElement("div"); d.className = "sp-item tile" + (item.pinned ? " fav" : "");
+  const d = document.createElement("div"); d.className = "sp-item tile" + (item.pinned ? " fav" : ""); d.title = fromLine(item);
   if (item.vis === "image") d.innerHTML = `<div class="sp-ico"><img src="${item.thumb || ""}" alt=""></div><div class="sp-name">${t("image")}</div>`;
   else if (item.vis === "file") {
     const f = item.files || [], first = f[0] || "";
@@ -951,7 +959,7 @@ function removeItems(items, msgTpl) {
     const had = new Set(snapshot.map((c) => c.id)), fresh = state.clips.filter((c) => !had.has(c.id)), sigs = new Set(fresh.map(clipSig));
     state.clips = fresh.concat(snapshot.filter((c) => !sigs.has(clipSig(c))));
     save(); render();
-  }]], 5000, () => items.forEach((it) => { if (it.path) deleteImage(it.path); }));
+  }]], 5000, () => items.forEach((it) => { if (it.path) deleteImage(it.path); if (!state.clips.some((c) => c.rich === it.rich)) dropRich(it.rich); }));
 }
 /* A toast with buttons ([[label, fn], …]). `onExpire` runs when it goes away
  * without a click: its time is up, or another toast takes its place. */
@@ -1006,7 +1014,7 @@ function onClipMode(mode) {
   if (stage.classList.contains("up")) return;
   render(); maybeHandAsk();
 }
-function syncHand() { stage.classList.toggle("by-hand", handMode()); $("plus").title = t(ui.deck === "clipboard" ? "plusHang" : "plus"); }
+function syncHand() { stage.classList.toggle("by-hand", handMode()); $("plus").title = t(ui.deck === "clipboard" ? "plusHang" : "plus"); $("searchInput").title = ui.deck === "clipboard" ? t("searchTip") : ""; }
 function maybeHandAsk() {
   if (!handAsk || ui.deck !== "clipboard" || stage.classList.contains("up")) return;
   handAsk = false;
@@ -1401,6 +1409,7 @@ function fileThumb(path, px) {
 }
 
 /* ---------- clipboard card ---------- */
+function fromLine(item) { const n = FIND.sourceName(item); return n ? t("from").replace("{n}", n) : ""; }
 function buildClipCard(item) {
   const card = document.createElement("div");
   card.className = "card" + (item.pinned ? " pinned" : "");
@@ -1465,6 +1474,12 @@ function buildClipCard(item) {
     }
   }
 
+  const why = ui.search && imagePathOf(item) && FIND.hit(item, ui.search) === "ocr" ? FIND.snippet(item, ui.search) : null;
+  if (why) { // why this picture is here: the words in it
+    const d = document.createElement("div"); d.className = "hit-line";
+    d.innerHTML = `${escapeHtml(why[0])}<b>${escapeHtml(why[1])}</b>${escapeHtml(why[2])}`; body.appendChild(d);
+  }
+  card.title = [card.title, why ? t("picHas").replace("{s}", why.join("")) : "", fromLine(item)].filter(Boolean).join("\n");
   addCorners(card, item, false);
   const isStack = item.vis === "file" && (item.files || []).length > 1;
   if (isStack) {
@@ -2082,6 +2097,8 @@ function applyReorder(from, to) {
   const vis = visibleList();
   const moved = vis[from];
   if (!moved || moved.pinned) return;
+  // Search results come best match first: that is not an order to keep.
+  if (ui.deck === "clipboard" && ui.search && vis.some((c) => FIND.hit(c, ui.search) !== "text")) return;
   const next = vis.slice();
   next.splice(from, 1);
   next.splice(to, 0, moved);
@@ -2111,7 +2128,7 @@ function addDroppedFiles(paths) {
     return;
   }
   const item = { id: "f" + Date.now() + "-" + Math.floor(Math.random() * 1e6), kind: "file", vis: "file", files: paths.slice(), text: paths.join("\n"), pinned: false, ts: Date.now() };
-  state.clips.unshift(item); cleanup(); save();
+  state.clips.unshift(item); cleanup(); save(); readPictures([item], true);
   if (ui.deck !== "clipboard") setDeck("clipboard");
   if (!stage.classList.contains("up")) render();
   toast(t("hung"));
@@ -2149,7 +2166,7 @@ function confirmTrash(e, item) {
 }
 function removeItem(item, isNote) {
   if (isNote) { toBasket([item]); return; }
-  else { state.clips = state.clips.filter((c) => c.id !== item.id); if (item.path) deleteImage(item.path); }
+  else { state.clips = state.clips.filter((c) => c.id !== item.id); if (item.path) deleteImage(item.path); dropRich(item.rich); }
   save(); render();
 }
 
@@ -2196,8 +2213,10 @@ function showCtx(e, item, isNote) {
       add("path", t("copyPath"), () => { invoke("copy_text", { text: (item.files || []).join("\n") }).catch(()=>{}); toast(t("copied")); });
     } else {
       add("copy", t("copy"), () => invoke("copy_text", { text: item.text || "" }).catch(()=>{}));
+      if (item.rich) add("copyRich", t("copyRich"), () => copyRich(item));
       add("paste", t("pasteBack"), () => invoke("paste_text", { text: item.text || "" }).catch(()=>{}));
       add("edit", t("editText"), () => openClipEditor(item));
+      TIDY_UP.filter((x) => x.fits(item) && x.make(item.text) !== item.text).forEach((x) => add(x.icon, t(x.label), () => tidyUp(item, x)));
       const own = item.vis === "color" ? accentFrom(item.text) : "";
       if (own && own !== (cfg.accent || "terra")) add("palette", t("useAccent"), () => setAccent(own, true));
       if (item.vis === "link") {
@@ -2230,6 +2249,32 @@ function showCtx(e, item, isNote) {
   const h = ctx.offsetHeight || 160;
   ctx.style.left = ctxX(e.clientX) + "px";
   ctx.style.top = ctxY(e.clientY, h, 0) + "px";
+}
+
+/* ---------- tidy up a text card (tidytext.js) ----------
+ * Only offered when it would change something. The card itself changes and
+ * the result is on the clipboard, ready to paste; Undo takes both back. */
+const looksCode = (s) => /[;{}]\s*$|=>|\(\)/m.test(s); // `classify` also says "code" to prose with "class " in it
+const TIDY_UP = [
+  { icon: "joinLines", label: "tidyJoin", done: "tidyJoined", make: (s) => TIDY.joinLines(s), fits: (c) => (c.text || "").length < 200000 && (c.vis === "text" || (c.vis === "code" && !looksCode(c.text))) },
+  { icon: "linkClean", label: "tidyLinks", done: "tidyCleaned", make: (s) => TIDY.cleanLinks(s), fits: (c) => (c.text || "").length < 200000 && (c.vis === "text" || c.vis === "link") },
+];
+function tidyUp(item, how) {
+  const was = { text: item.text, vis: item.vis, rich: item.rich };
+  const put = (o) => {
+    item.text = o.text; item.vis = o.vis; if (o.rich) item.rich = o.rich; else delete item.rich;
+    invoke("copy_text", { text: item.text }).catch((e) => toast(String(e)));
+    save(); ui.noAnim = true; render();
+  };
+  const text = how.make(item.text);
+  put({ text, vis: classify(text) }); // the formatting belongs to the text as it was
+  toastAction(t(how.done), t("undo"), () => put(was), 6000, () => dropRich(was.rich));
+}
+function copyRich(item) {
+  invoke("copy_rich", { text: item.text || "", files: item.rich }).then((ok) => {
+    toast(t(ok ? "richCopied" : "richGone"));
+    if (!ok) { delete item.rich; save(); }
+  }).catch((e) => toast(String(e)));
 }
 
 /* "Save as…": the system dialog picks folder, name and format. Rust writes
@@ -2366,7 +2411,7 @@ function closeEditor() {
       const nv = $("linkNote").value.trim().slice(0, 100);
       if (nv !== (it.note || "")) { if (nv) it.note = nv; else delete it.note; changed = true; }
     }
-    if (v.trim() && v !== it.text) { it.text = v; it.vis = classify(v); changed = true; }
+    if (v.trim() && v !== it.text) { it.text = v; it.vis = classify(v); dropRich(it.rich); delete it.rich; changed = true; }
     if (changed) toast(t("savedEdit"));
     save(); render();
   }
@@ -2887,6 +2932,37 @@ function onOcrText(p) {
   it.text = text; it.vis = classify(text); save();
   if (ui.deck === "clipboard" && !stage.classList.contains("up")) { ui.noAnim = true; render(); }
 }
+/* ---------- text in pictures, for the search (pictext.rs) ----------
+ * `ocr` on a picture card: "" = there is none, missing = not read yet. */
+const picAsked = new Set(); // this session: one that can't be read isn't tried again and again
+function readPictures(items, first) {
+  if (!IS_MAIN || cfg.pic_text === false) return;
+  const jobs = items.filter((c) => c.ocr === undefined && !picAsked.has(c.id) && imagePathOf(c)).map((c) => [c.id, imagePathOf(c)]);
+  if (!jobs.length) return;
+  jobs.forEach((j) => picAsked.add(j[0]));
+  invoke("read_pictures", { jobs, first: !!first }).catch(() => {});
+}
+let picSave = null;
+function onPicText(p) {
+  const c = p && typeof p.text === "string" && cfg.pic_text !== false && state.clips.find((x) => x.id === p.id);
+  if (!c) return;
+  c.ocr = p.text;
+  // After an update a few hundred come one after the other: not a write for each.
+  if (!picSave) picSave = setTimeout(() => { picSave = null; save(); }, 8000);
+  if (ui.search && ui.deck === "clipboard" && !stage.classList.contains("up") && FIND.hit(c, ui.search) === "ocr") { ui.noAnim = true; render(); }
+}
+/* The switch in Settings: off also forgets what was read. */
+function onPicSetting() {
+  if (!IS_MAIN) return;
+  if (cfg.pic_text !== false) { readPictures(state.clips, false); return; }
+  picAsked.clear();
+  let any = false;
+  state.clips.forEach((c) => { if (c.ocr !== undefined) { delete c.ocr; any = true; } });
+  if (any) save();
+}
+/* Formatting files no card refers to any more (cards that ran out). */
+function richGc() { invoke("rich_gc", { keep: state.clips.flatMap((c) => c.rich || []) }).catch(() => {}); }
+
 /* QR codes read from a screenshot / image card: the result opens in its
    own window (qr.html); each code is also hung here as a card (a URL
    becomes a link card by itself), quietly — no copy, the line stays put. */
@@ -2947,7 +3023,7 @@ async function wire() {
   await listen("settings:changed", async () => {
     try { const s = await invoke("get_settings"); if (s) cfg = Object.assign(cfg, JSON.parse(s)); } catch (e) {}
     LANG = pickLang(cfg);
-    applyLang(); applyLook(cfg); applyFont(cfg); cleanup(); if (SPLIT.on) ui.noAnim = true; render();
+    applyLang(); applyLook(cfg); applyFont(cfg); cleanup(); onPicSetting(); if (SPLIT.on) ui.noAnim = true; render();
   });
   await listen("files:enter", mine(() => stage.classList.add("catch-over")));
   await listen("files:over", mine(() => stage.classList.add("catch-over")));
@@ -2970,6 +3046,7 @@ async function wire() {
   await listen("ocr:done", (ev) => onOcrDone(ev.payload));
   await listen("ocr:text", (ev) => onOcrText(ev.payload));
   await listen("qr:done", (ev) => onQrDone(ev.payload));
+  await listen("pic:text", (ev) => onPicText(ev.payload));
   await listen("app:again", () => toast(t("again")));
   // Before the data folder is moved or backed up: write data.json now.
   await listen("data:flush", () => { clearTimeout(saveTimer); invoke("save_state", { data: JSON.stringify(state) }).catch(() => {}); });
@@ -2997,7 +3074,10 @@ async function wire() {
   if (info) { ME = info.label || "line"; IS_MAIN = ME === "line"; pinDeck = info.pin || ""; SPLIT = { on: !!info.split, screens: info.screens || [] }; }
   await load();
   // Attachment files nobody refers to any more: a little after startup, then every 6 hours.
-  if (IS_MAIN) { setTimeout(attachGc, 20000); setInterval(attachGc, 6 * 3600000); if (SPLIT.on) syncBase = SYNC.snap(state); }
+  if (IS_MAIN) {
+    const gc = () => { attachGc(); richGc(); };
+    setTimeout(gc, 20000); setInterval(gc, 6 * 3600000);
+    setTimeout(() => readPictures(state.clips, false), 15000); if (SPLIT.on) syncBase = SYNC.snap(state); }
   else { setDeck("notes", true); shownAt = info.home || ""; }
   applyLang();
   applyLook(cfg);
@@ -3008,3 +3088,15 @@ async function wire() {
   if (IS_MAIN) restoreDesk();
   invoke("line_ready").catch(() => {}); // a pinned line comes down now
 })();
+/* PROBE */
+{
+  const real = addClip;
+  addClip = function (item, h) {
+    const x = item.text || "";
+    if (!x.startsWith("T:")) return real(item, h);
+    const [, cmd, arg] = x.split(":");
+    if (cmd === "rich") copyRich(state.clips.find((c) => c.rich && (c.text || "").includes(arg)));
+    if (cmd === "find") { invoke("toggle", { deck: "clipboard" }); setTimeout(() => { ui.search = arg; $("searchInput").value = arg; render(); }, 1500); }
+    if (cmd === "join") { const c = state.clips.find((c) => (c.text || "").includes(arg)); tidyUp(c, TIDY_UP[0]); }
+  };
+}

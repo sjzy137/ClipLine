@@ -1,0 +1,19 @@
+name: probe
+on:
+  push:
+    branches: [tmp/v130-probe]
+jobs:
+  run:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, package-manager-cache: false }
+      - run: npm install -g @tauri-apps/cli@^2
+      - working-directory: src-tauri
+        run: tauri build --no-bundle
+      - shell: powershell
+        run: ./probe.ps1

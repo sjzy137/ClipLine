@@ -9,7 +9,9 @@ mod freeze;
 mod mem;
 mod native;
 mod ocrtext;
+mod pictext;
 mod privacy;
+mod rich;
 mod rope;
 mod shot;
 mod theme;
@@ -101,6 +103,8 @@ struct Settings {
     // Copies not to record (src/privacy.rs)
     clip_skip_secret: bool, // honour password managers' "don't record" mark
     clip_ignore_apps: String, // app names, one per line
+    clip_rich: bool, // keep a text's formatting for "Copy with formatting" (src/rich.rs)
+    pic_text: bool,  // read the text in pictures so that the search finds it (src/pictext.rs)
     // "Search it" (QR window)
     search_engine: String, // baidu | bing | google | custom
     search_url: String,    // custom: a web address with {q} where the words go
@@ -217,6 +221,8 @@ impl Default for Settings {
             todo_times: String::new(),
             clip_skip_secret: true,
             clip_ignore_apps: String::new(),
+            clip_rich: true,
+            pic_text: true,
             search_engine: "baidu".into(),
             search_url: String::new(),
             drag_apps: DEFAULT_DRAG_APPS.into(),
@@ -516,6 +522,10 @@ fn apply_settings_to_state(s: &Settings) {
     drop(st);
     native::set_manual(s.clip_mode == "manual");
     privacy::set_rules(s.clip_skip_secret, &s.clip_ignore_apps);
+    rich::set_on(s.clip_rich);
+    if !s.pic_text {
+        pictext::clear();
+    }
     winx::set_drag_apps(&s.drag_apps);
 }
 
@@ -1591,6 +1601,36 @@ fn toggle(deck: String) {
 #[tauri::command]
 fn copy_text(text: String) {
     native::set_text(&text);
+}
+
+/// A text card with the formatting it was copied with. False = that is no
+/// longer there; the plain text is copied instead.
+#[tauri::command]
+async fn copy_rich(text: String, files: Vec<String>) -> bool {
+    let ok = native::set_rich(&text, &files);
+    if !ok {
+        native::set_text(&text);
+    }
+    ok
+}
+
+/// Picture cards whose text has not been read yet: `[[card id, file], …]`.
+/// Each comes back as `pic:text {id, text}` (`text` null = could not be read).
+#[tauri::command]
+fn read_pictures(jobs: Vec<(String, String)>, first: bool) {
+    if !SETTINGS.lock().unwrap().pic_text {
+        return;
+    }
+    pictext::queue(
+        jobs,
+        first,
+        |id, text| {
+            if let Some(app) = APP.get() {
+                let _ = app.emit("pic:text", serde_json::json!({ "id": id, "text": text }));
+            }
+        },
+        || APP.get().map_or(false, |a| !shot_windows(a).is_empty()),
+    );
 }
 
 #[tauri::command]
@@ -3166,13 +3206,26 @@ async fn attach_pick(app: AppHandle) -> Vec<String> {
 /// they may belong to a note still open in the editor, or to an undo.
 #[tauri::command]
 async fn attach_gc(app: AppHandle, keep: Vec<String>) -> Result<u32, String> {
-    let dir = attach_dir(&app)?;
+    sweep(&attach_dir(&app)?, &keep)
+}
+
+/// The same for the formatting kept with text cards (rich.rs).
+#[tauri::command]
+async fn rich_gc(keep: Vec<String>) -> Result<u32, String> {
+    let dir = rich::dir();
+    if !dir.is_dir() {
+        return Ok(0);
+    }
+    sweep(&dir, &keep)
+}
+
+fn sweep(dir: &std::path::Path, keep: &[String]) -> Result<u32, String> {
     let keep: std::collections::HashSet<String> = keep
         .iter()
         .filter_map(|p| std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().to_lowercase()))
         .collect();
     let mut n = 0;
-    for e in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
+    for e in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
         let name = e.file_name().to_string_lossy().to_lowercase();
         if keep.contains(&name) {
             continue;
@@ -5197,6 +5250,8 @@ fn main() {
             attach_save,
             attach_pick,
             attach_gc,
+            rich_gc,
+            read_pictures,
             start_shot,
             get_shot_image,
             shot_handover,
@@ -5235,6 +5290,7 @@ fn main() {
             mouse_now,
             toggle,
             copy_text,
+            copy_rich,
             copy_image,
             copy_files,
             paste_text,
@@ -5289,6 +5345,7 @@ fn main() {
                 let images = dir.join("images");
                 let _ = std::fs::create_dir_all(&images);
                 native::set_images_dir(images);
+                rich::set_dir(dir.join("rich"));
             }
 
             // Load settings and apply before anything else.

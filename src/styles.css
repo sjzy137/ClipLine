@@ -247,6 +247,10 @@ html, body {
 .editor-close { border: none; background: rgba(0,0,0,0.06); width: 26px; height: 26px; flex: none; padding: 0; border-radius: 50%; cursor: pointer; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 .editor-close:hover { background: rgba(0,0,0,0.12); }
 #editorBody { border: none; outline: none; background: transparent; resize: none; height: 230px; padding: 4px 16px 12px; font-size: calc(14px * var(--fs, 1)); line-height: 1.6; color: var(--editor-ink, var(--ink)); -webkit-user-select: text; user-select: text; }
+/* a picture found by the words in it (find.js) */
+.hit-line { position: absolute; left: 7px; right: 7px; bottom: 14px; padding: 4px 6px; font-size: 11px; line-height: 15px; border-radius: 0 0 2px 2px;
+  background: rgba(255,255,255,0.94); color: #55524c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.hit-line b { color: var(--clay-text); font-weight: 600; }
 /* notices → to-dos */
 .todo-chip { position: absolute; left: 20px; bottom: -9px; z-index: 4; border: none; border-radius: 999px; padding: 2px 8px;
   font-size: 11px; line-height: 16px; cursor: pointer; color: var(--on-clay); background: var(--clay);

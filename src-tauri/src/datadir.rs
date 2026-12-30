@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 pub const IDENT: &str = "com.clipline.app";
 /// What a move / backup carries (the WebView cache is left to rebuild).
-pub const ITEMS: [&str; 3] = ["data.json", "images", "attachments"];
+pub const ITEMS: [&str; 4] = ["data.json", "images", "attachments", "rich"];
 const MANIFEST: &str = "clipline-backup.json";
 
 /// The default config folder (= default data folder on Windows).
@@ -221,6 +221,7 @@ pub fn write_backup(root: &Path, settings: &str, state: Option<&str>, out: &Path
     }
     add_dir(&mut zip, root, "images", opts)?;
     add_dir(&mut zip, root, "attachments", opts)?;
+    add_dir(&mut zip, root, "rich", opts)?;
     zip.finish().map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -270,10 +271,10 @@ pub fn extract_files(path: &Path, root: &Path) -> Result<u64, String> {
         if e.is_dir() {
             continue;
         }
-        // Only the two picture folders, and no ".." or absolute names.
+        // Only our own folders, and no ".." or absolute names.
         let Some(rel) = e.enclosed_name() else { continue };
         let first = rel.components().next().map(|c| c.as_os_str().to_string_lossy().to_string());
-        if !matches!(first.as_deref(), Some("images") | Some("attachments")) {
+        if !matches!(first.as_deref(), Some("images") | Some("attachments") | Some("rich")) {
             continue;
         }
         let dst = root.join(&rel);
@@ -309,5 +310,22 @@ mod tests {
     fn within_is_case_insensitive() {
         assert!(within(Path::new("C:\\A\\b\\c"), Path::new("c:\\a\\B")));
         assert!(!within(Path::new("C:\\Ab"), Path::new("C:\\A")));
+    }
+
+    #[test]
+    fn a_backup_brings_everything_back() {
+        let d = std::env::temp_dir().join(format!("clipline-backup-{}", std::process::id()));
+        let (a, b, zip) = (d.join("a"), d.join("b"), d.join("x.zip"));
+        for f in ["images/1.png", "attachments/2.png", "rich/3.html", "rich/3.rtf"] {
+            std::fs::create_dir_all(a.join(f).parent().unwrap()).unwrap();
+            std::fs::write(a.join(f), f).unwrap();
+        }
+        std::fs::write(a.join("data.json"), "{}").unwrap();
+        write_backup(&a, "{}", None, &zip, "1").unwrap();
+        assert_eq!(read_backup(&zip).unwrap().data.as_deref(), Some("{}"));
+        assert_eq!(extract_files(&zip, &b).unwrap(), 4);
+        assert_eq!(std::fs::read_to_string(b.join("rich/3.rtf")).unwrap(), "rich/3.rtf");
+        assert_eq!(copy_items(&a, &d.join("c")).unwrap(), 5);
+        let _ = std::fs::remove_dir_all(d);
     }
 }

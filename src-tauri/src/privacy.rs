@@ -113,6 +113,31 @@ pub fn matches(entry: &str, w: &Ident) -> bool {
     false
 }
 
+/// Processes that hold the clipboard or the window for another program.
+const HELPERS: [&str; 8] = [
+    "applicationframehost", "svchost", "runtimebroker", "dllhost", "msedgewebview2", "textinputhost", "rdpclip", "taskhostw",
+];
+
+/// Whose copy it was, for the card: (name to show, process name). `src` as
+/// `source` gives it: the clipboard's owner last, which is the better answer
+/// when the two differ (a screenshot tool over another window).
+pub fn origin(src: &[Ident]) -> Option<(String, String)> {
+    let cut = |s: &str| s.trim().chars().take(40).collect::<String>();
+    for i in src.iter().rev() {
+        let p = normalize(&i.process);
+        if p.is_empty() || HELPERS.contains(&p.as_str()) {
+            continue;
+        }
+        let name = if i.desc.trim().is_empty() { &i.process } else { &i.desc };
+        return Some((cut(name), p));
+    }
+    // An app from the Store sits in somebody else's frame; the end of the
+    // title is its name.
+    let i = src.iter().find(|i| normalize(&i.process) == "applicationframehost")?;
+    let name = cut(i.title.rsplit(" - ").next().unwrap_or(""));
+    (!name.is_empty()).then_some((name, String::new()))
+}
+
 #[cfg(target_os = "windows")]
 mod imp {
     use super::Ident;
@@ -294,6 +319,16 @@ mod imp {
         out
     }
 
+    /// Only the clipboard's owner: for a copy that is hung later by hand,
+    /// when another window is in front already.
+    pub fn owner() -> Vec<Ident> {
+        let h = unsafe { GetClipboardOwner() }.unwrap_or_default();
+        if h.0.is_null() || pid_of(h) == unsafe { GetCurrentProcessId() } {
+            return Vec::new();
+        }
+        ident(h).into_iter().collect()
+    }
+
     pub fn blocked_app(src: &[Ident]) -> Option<String> {
         let rules = super::app_rules();
         for e in &rules {
@@ -355,6 +390,9 @@ mod imp {
     pub fn source() -> Vec<Ident> {
         Vec::new()
     }
+    pub fn owner() -> Vec<Ident> {
+        Vec::new()
+    }
     pub fn blocked_app(_src: &[Ident]) -> Option<String> {
         None
     }
@@ -391,5 +429,19 @@ mod tests {
         let code = w("main.rs - clipline - Visual Studio Code", "Code", "Visual Studio Code");
         assert!(matches("Visual Studio Code", &code));
         assert!(!matches("clipline", &code));
+    }
+
+    #[test]
+    fn origins() {
+        let o = |v: &[Ident]| origin(v).map(|(n, p)| format!("{n}|{p}"));
+        assert_eq!(o(&[w("群聊", "Weixin", "微信")]).as_deref(), Some("微信|weixin"));
+        // The owner (last) wins over the window in front…
+        assert_eq!(o(&[w("a.docx - Word", "WINWORD", "Microsoft Word"), w("", "Snipaste", "Snipaste")]).as_deref(), Some("Snipaste|snipaste"));
+        // …unless it only holds the clipboard for it.
+        assert_eq!(o(&[w("Teams", "ms-teams", "Microsoft Teams"), w("", "msedgewebview2", "Microsoft Edge WebView2")]).as_deref(), Some("Microsoft Teams|ms-teams"));
+        assert_eq!(o(&[w("无标题 - 便笺", "ApplicationFrameHost", "Application Frame Host")]).as_deref(), Some("便笺|"));
+        assert_eq!(o(&[w("x", "tool", "")]).as_deref(), Some("tool|tool"));
+        assert_eq!(o(&[]), None);
+        assert_eq!(o(&[w("", "svchost", "Host Process")]), None);
     }
 }
