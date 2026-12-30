@@ -5,6 +5,8 @@ public class U {
  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
  public delegate bool P(IntPtr h, IntPtr l);
  [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -47,12 +49,11 @@ $b = Size (Pics)[-1]; Check "R after loading: same region" (((Pics)[-1].Name -ne
 # 3. R on the frozen picture
 Start-Sleep 1; $old = (Pics)[-1].Name; $n = Shot; Start-Sleep -m 150; $early = (Handed) -eq $n; Key 0x52; WaitHand $n; Start-Sleep -m 600; Snap "5-early"; Key 0x0D; Start-Sleep 3
 $c = Size (Pics)[-1]; Check "R while still loading (early=$early)" (((Pics)[-1].Name -ne $old) -and $c -eq "420x280") "$c $old"
-Start-Sleep 1; Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$np0 = Get-Process notepad | select -First 1; $el = [Windows.Automation.AutomationElement]::FromHandle($np0.MainWindowHandle); $doc = $el.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ClassNameProperty), "Edit"))
-$txt = $doc.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value; Check "nothing typed into the program underneath" ($txt -eq "") "[$txt]"
-[U]::mouse_event(1,0,0,0,[UIntPtr]::Zero); (New-Object -ComObject WScript.Shell).AppActivate($np0.Id) | Out-Null; Start-Sleep 1; Key 0x52; Start-Sleep -m 500
-$txt = $doc.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value; Check "R types again afterwards" ($txt -eq "r") "[$txt]"
-Key 0x08
+Start-Sleep 1; $np0 = Get-Process notepad | select -First 1; $edit = [U]::FindWindowEx($np0.MainWindowHandle, [IntPtr]::Zero, "Edit", $null)
+function NoteText { $b = New-Object Text.StringBuilder 200; [U]::SendMessage($edit, 0x000D, [IntPtr]200, $b) | Out-Null; $b.ToString() }
+$txt = NoteText; Check "nothing typed into the program underneath" ($edit -ne [IntPtr]::Zero -and $txt -eq "") "[$txt] $edit"
+(New-Object -ComObject WScript.Shell).AppActivate($np0.Id) | Out-Null; Start-Sleep 1; Key 0x52; Start-Sleep -m 500
+$txt = NoteText; Check "R types again afterwards" ($txt -eq "r") "[$txt]"; Key 0x08
 # 4. the whole desktop does not count as a region
 Start-Sleep 1; $n = Shot; WaitHand $n; Start-Sleep -m 500; Key 0x44; Start-Sleep 4
 $j = Get-Content "$cfg\last-shot.json" -Raw; Check "whole desktop is no region" ($j -match "\[200,150,420,280\]") $j
