@@ -21,8 +21,12 @@
   .tb:disabled { opacity: 0.35; cursor: default; background: transparent; }
   .lbl:not(:empty) { margin-left: 4px; }
   #acts { margin-left: auto; white-space: nowrap; } /* wraps as one, to the right */
-  #colors, #kinds { display: inline-flex; align-items: center; }
-  #kinds[hidden] { display: none; }
+  /* Mosaic and blur take the place of colours and sizes, which they have no
+     use for: the bar keeps its width, or it would wrap and the picture jump. */
+  #opts { display: inline-grid; align-items: center; }
+  #looks, #kinds { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: inherit; }
+  #colors { display: inline-flex; align-items: center; }
+  #opts .off { visibility: hidden; }
   @media (max-width: 1720px) { .lbl { display: none; } .tb { padding: 0 5px; min-width: 28px; } .sep { margin: 0 3px; } .act { padding: 0 11px; } .sw { margin: 0 1px; } }
   @media (max-width: 1060px) { #tools { gap: 2px; } .tb { min-width: 26px; padding: 0 4px; } .sep { margin: 0 2px; } }
   .act { border: none; border-radius: 999px; height: 30px; padding: 0 14px; font-size: 13px; cursor: pointer; background: rgba(0,0,0,0.06); color: var(--ink); margin-left: 4px; }
@@ -52,16 +56,19 @@
     <button class="tb" data-tool="mosaic" data-ico="mosaic"><span class="lbl"></span></button>
     <button class="tb" data-tool="spot" data-ico="spot"><span class="lbl"></span></button>
     <span class="sep"></span>
-    <span id="kinds" hidden>
-      <button class="tb" data-kind="mosaic"></button>
-      <button class="tb" data-kind="blur"></button>
-      <span class="sep"></span>
+    <span id="opts">
+      <span id="looks">
+        <span id="colors"></span>
+        <span class="sep"></span>
+        <button class="tb" data-size="1"></button>
+        <button class="tb" data-size="2"></button>
+        <button class="tb" data-size="3"></button>
+      </span>
+      <span id="kinds" class="off">
+        <button class="tb" data-kind="mosaic"></button>
+        <button class="tb" data-kind="blur"></button>
+      </span>
     </span>
-    <span id="colors"></span>
-    <span class="sep"></span>
-    <button class="tb" data-size="1"></button>
-    <button class="tb" data-size="2"></button>
-    <button class="tb" data-size="3"></button>
     <span class="sep"></span>
     <button class="tb" id="undo" data-ico="undo"></button>
     <button class="tb" id="redo" data-ico="redo"></button>
@@ -164,7 +171,8 @@
     all(".sw").forEach((z) => z.classList.toggle("on", z.dataset.c === c));
     all("[data-size]").forEach((z) => z.classList.toggle("on", +z.dataset.size === lv));
     all("[data-kind]").forEach((z) => z.classList.toggle("on", z.dataset.kind === k));
-    $("kinds").hidden = !(o ? o.t === "mosaic" : tool === "mosaic");
+    const hide = o ? o.t === "mosaic" : tool === "mosaic";
+    $("kinds").classList.toggle("off", !hide); $("looks").classList.toggle("off", hide);
     $("undo").disabled = !H.canUndo(); $("redo").disabled = !H.canRedo(); $("del").disabled = !o;
   }
   syncUi();

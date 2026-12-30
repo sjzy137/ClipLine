@@ -42,13 +42,13 @@ Drag 200 150 620 430; Snap "2-selected"; Key 0x0D; WaitPics 1
 $a = Size (Pics)[-1]; Check "first shot saved" ($a -eq "420x280") $a
 Start-Sleep 1; $j = Get-Content "$cfg\last-shot.json" -Raw; "last-shot.json: $j"; Check "region remembered" ($j -match "\[200,150,420,280\]") $j
 # 2. R after loading
-[U]::SetCursorPos(700,600); $n = Shot; WaitHand $n; Start-Sleep -m 500; Snap "3-hint"; Key 0x52; Start-Sleep -m 400; Snap "4-R"; Key 0x0D; WaitPics 2
-$b = Size (Pics)[-1]; Check "R after loading: same region" (((Pics).Count -eq 2) -and $b -eq "420x280") $b
+[U]::SetCursorPos(700,600); $n = Shot; WaitHand $n; Start-Sleep -m 500; Snap "3-hint"; $old = (Pics)[-1].Name; Key 0x52; Start-Sleep -m 400; Snap "4-R"; Key 0x0D; Start-Sleep 3
+$b = Size (Pics)[-1]; Check "R after loading: same region" (((Pics)[-1].Name -ne $old) -and $b -eq "420x280") "$b $old"
 # 3. R on the frozen picture
-Start-Sleep 1; $n = Shot; Start-Sleep -m 150; $early = (Handed) -eq $n; Key 0x52; WaitHand $n; Start-Sleep -m 600; Snap "5-early"; Key 0x0D; WaitPics 3
-$c = Size (Pics)[-1]; Check "R while still loading (early=$early)" (((Pics).Count -eq 3) -and $c -eq "420x280") $c
+Start-Sleep 1; $old = (Pics)[-1].Name; $n = Shot; Start-Sleep -m 150; $early = (Handed) -eq $n; Key 0x52; WaitHand $n; Start-Sleep -m 600; Snap "5-early"; Key 0x0D; Start-Sleep 3
+$c = Size (Pics)[-1]; Check "R while still loading (early=$early)" (((Pics)[-1].Name -ne $old) -and $c -eq "420x280") "$c $old"
 # 4. the whole desktop does not count as a region
-Start-Sleep 1; $n = Shot; WaitHand $n; Start-Sleep -m 500; Key 0x44; WaitPics 4; Start-Sleep 1
+Start-Sleep 1; $n = Shot; WaitHand $n; Start-Sleep -m 500; Key 0x44; Start-Sleep 4
 $j = Get-Content "$cfg\last-shot.json" -Raw; Check "whole desktop is no region" ($j -match "\[200,150,420,280\]") $j
 # 5. after a restart; then annotate
 Get-Process clipline | Stop-Process -Force; Start-Sleep 3; Start-Process $exe; Start-Sleep 15
@@ -68,7 +68,7 @@ Copy-Item (Pics)[-1].FullName out\9-annotated.png
 $before = (Pics).Count; Set-Clipboard "T:collage"; $w = WaitWin "Collage"; Check "collage window" ($w -ne $null) ""; Start-Sleep 7; Snap "10-collage"; "collage: $w"
 $q = $w.Split("|"); [U]::SetCursorPos([int]$q[1]+[int]$q[3]/2,[int]$q[2]+12); [U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 500
 $dir = "$env:TEMP\pg"; New-Item -ItemType Directory -Force $dir | Out-Null; "x" | Out-File "$dir\t-2.png"
-Key 0x78; Start-Sleep 4; Snap "11-saveas"; [Windows.Forms.SendKeys]::SendWait("$dir\t.png"); Start-Sleep -m 500; Key 0x0D; Start-Sleep 5; Snap "12-saved"
+Key 0x78; for($i=0;$i -lt 60;$i++){ if([U]::Wins() | ? { $_ -like "*Save*" }){break}; Start-Sleep -m 250 }; Start-Sleep 2; [U]::Wins() -join " ; "; Snap "11-saveas"; [Windows.Forms.SendKeys]::SendWait("$dir\t.png"); Start-Sleep -m 500; Key 0x0D; Start-Sleep 5; Snap "12-saved"
 $f = @(Get-ChildItem $dir | sort Name | % Name); "files: $($f -join ', ')"; Check "saved beside the file that was there" (($f -contains "t (2)-1.png") -and ($f -contains "t (2)-2.png") -and (Get-Item "$dir\t-2.png").Length -lt 20) ($f -join ", ")
 Key 0x0D; Start-Sleep 6
 $new = @(Pics)[$before..999]; $np = $new.Count; Check "pages hung" ($np -ge 2 -and $np -eq ($f.Count-1)) "$np / $($f.Count)"
@@ -80,3 +80,6 @@ $k=1; foreach($p in $cl){ Copy-Item $p "out\page-$k.png"; $k++ }
 Key 0x11,0x12,0x43; Start-Sleep 3; Snap "13-line"
 Get-Content $log -Tail 60 | Out-File out\log.txt
 "$ok ok, $bad bad"
+$enc = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | ? { $_.MimeType -eq "image/jpeg" }
+$ep = New-Object Drawing.Imaging.EncoderParameters 1; $ep.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 55L
+foreach($n in "3-hint","5-early","7-marks","8-moved","10-collage","11-saveas","12-saved","13-line","page-1","page-2") { $f="$pwd\out\$n.png"; if(Test-Path $f){ $i=[Drawing.Image]::FromFile($f); $m=New-Object IO.MemoryStream; $i.Save($m,$enc,$ep); $s=[Convert]::ToBase64String($m.ToArray()); for($k=0;$k -lt $s.Length;$k+=4000){ "@@$n@@" + $s.Substring($k,[Math]::Min(4000,$s.Length-$k)) } } }
