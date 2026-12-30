@@ -38,58 +38,13 @@ $exe = "$pwd\src-tauri\target\release\clipline.exe"
 New-Item -ItemType Directory -Force $cfg | Out-Null
 '{"lang":"en","seen_version":"1.30.0","hover_enabled":false,"update_mode":"off"}' | Out-File "$cfg\settings.json" -Encoding ascii
 $log = "$pwd\src-tauri\target\release\clipline-debug.log"; New-Item -ItemType File -Force $log | Out-Null
-Start-Process $exe; Start-Sleep 25; Mem "started"
-# 1. HTML + RTF put there by PowerShell
-$frag = '<b>Bold words</b> and <a href="https://example.com/">a link</a>'
-$pre = "<html><body>`r`n<!--StartFragment-->"; $post = "<!--EndFragment-->`r`n</body></html>"
-$h0 = "Version:0.9`r`nStartHTML:0000000105`r`nEndHTML:{0:D10}`r`nStartFragment:{1:D10}`r`nEndFragment:{2:D10}`r`n"
-$hl = ($h0 -f 0,0,0).Length; $html = ($h0 -f ($hl+$pre.Length+$frag.Length+$post.Length),($hl+$pre.Length),($hl+$pre.Length+$frag.Length)).Replace("0000000105",("{0:D10}" -f $hl)) + $pre + $frag + $post
-$d = New-Object Windows.Forms.DataObject; $d.SetData("HTML Format", (New-Object IO.MemoryStream (,[Text.Encoding]::UTF8.GetBytes($html)))); $d.SetText("Bold words and a link"); [Windows.Forms.Clipboard]::SetDataObject($d, $true)
-Start-Sleep 2; $s = State; $c = $s.clips[0]; "card: $($c | select kind,text,src,app,rich | ConvertTo-Json -Compress)"
-Check "one card, HTML kept" ($s.clips.Count -eq 1 -and @($c.rich).Count -eq 1 -and (Test-Path $c.rich[0])) $s.clips.Count
-Check "source" ($c.app -eq "powershell") $c.app
-Check "stored byte for byte" ([IO.File]::ReadAllText($c.rich[0]) -eq $html) ""
-# 2. back on the clipboard
-Set-Clipboard "T:rich:Bold words"; Start-Sleep 3
-$o = [Windows.Forms.Clipboard]::GetDataObject(); "formats: $($o.GetFormats($false) -join ', ')"
-Check "HTML and text back" ([Windows.Forms.Clipboard]::GetText("Html") -like "*<b>Bold words</b>*" -and [Windows.Forms.Clipboard]::GetText() -eq "Bold words and a link") ([Windows.Forms.Clipboard]::GetText("Html"))
-$s = State; Check "not hung again" ($s.clips.Count -eq 1) $s.clips.Count
-# 3. WordPad: RTF only, made when asked for
-$rtf = "$pwd\t.rtf"; '{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs28 Plain start {\b heavy part} and {\i slanted} end.\par}' | Out-File $rtf -Encoding ascii
-Start-Process "$env:ProgramFiles\Windows NT\Accessories\wordpad.exe" "`"$rtf`""; Start-Sleep 6; Front "WordPad"; Snap "1-wordpad"
-Key 0x11,0x41; Key 0x11,0x43; Start-Sleep 3; $s = State; $c = $s.clips[0]; "card: $($c | select kind,text,src,app,rich | ConvertTo-Json -Compress)"
-Check "WordPad: one card with formatting" ($s.clips.Count -eq 2 -and $c.kind -eq "text" -and @($c.rich).Count -ge 1) "$($s.clips.Count) $($s.clips | % kind)"
-Check "WordPad: source" ($c.app -eq "wordpad") "$($c.src) $($c.app)"
-Set-Clipboard "T:rich:heavy"; Start-Sleep 3; Front "WordPad"; Key 0x11,0x41; Key 0x2E; Key 0x11,0x56; Start-Sleep 2; Snap "2-pasted"
-Set-Clipboard "x"; Start-Sleep 1; Key 0x11,0x41; Key 0x11,0x43; Start-Sleep 2; $r = [Windows.Forms.Clipboard]::GetText("Rtf"); Check "pasted with bold and italics" ($r -match '\\b[ \\]' -and $r -match '\\i[ \\]' -and $r -match 'heavy part') $r
-# 4. Edge
-$page = "$pwd\t.html"; '<!doctype html><title>Probe page</title><h1>Web heading</h1><p>Text with <b>weight</b> and a <a href="https://example.com/x">link</a>.</p>' | Out-File $page -Encoding ascii
-Start-Process msedge "--no-first-run --disable-sync `"file:///$($page.Replace('\','/'))`""; Start-Sleep 14; Front "Probe page"; [U]::SetCursorPos(600,600); [U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep 1; Key 0x11,0x41; Key 0x11,0x43; Start-Sleep 3; Snap "3-edge"
-$s = State; $c = $s.clips[0]; "card: $($c | select kind,text,src,app,rich | ConvertTo-Json -Compress)"
-Check "Edge: source and HTML" ($c.app -eq "msedge" -and @($c.rich).Count -eq 1 -and $c.text -like "*Web heading*") "$($c.src) $($c.app)"
-Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
-# 5. broken lines
-Set-Clipboard "The drilling team completed the well ahead of`r`nschedule and without any incident at all."; Start-Sleep 2; Set-Clipboard "T:join:drilling"; Start-Sleep 2
-$t = Get-Clipboard -Raw; Check "lines joined, on the clipboard" ($t.Trim() -eq "The drilling team completed the well ahead of schedule and without any incident at all.") $t
-# 6. pictures
 function Pic($w,$h,[string[]]$lines) { $b = New-Object Drawing.Bitmap $w,$h; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White); $f = New-Object Drawing.Font "Segoe UI",20; $y=20; foreach($l in $lines){ $g.DrawString($l,$f,[Drawing.Brushes]::Black,20,$y); $y+=46 }; $g.Dispose(); [Windows.Forms.Clipboard]::SetImage($b); $b.Dispose() }
-Mem "before pictures"; Pic 700 300 "Invoice 48213","Payment received","Thank you"
-for($i=0;$i -lt 40;$i++){ $s = State; if($s.clips[0].kind -eq "image" -and $s.clips[0].ocr -ne $null){break} }; $c = $s.clips[0]
-"card: $($c | select kind,ocr,src,app | ConvertTo-Json -Compress)"; Check "words in the picture on the card" ($c.ocr -match "48213" -and $c.ocr -match "Payment") $c.ocr; Mem "after 1 picture"
-for($k=1;$k -le 10;$k++){ $L = 1..20 | % { "Row $_ of page $k has the number $($k*1000+$_) and more words after it" }; Pic 1920 1080 $L; Start-Sleep -m 1500 }
-for($i=0;$i -lt 90;$i++){ $s = State; if(@($s.clips | ? { $_.kind -eq "image" -and $_.ocr -ne $null }).Count -ge 11){break} }
-Check "ten more" (@($s.clips | ? { $_.kind -eq "image" -and $_.ocr }).Count -eq 11) @($s.clips | ? { $_.ocr }).Count; Mem "after 11 pictures"; Start-Sleep 30; Mem "30 s later"
-Check "no copies left in temp" (@(Get-ChildItem "$env:TEMP\ClipLine" -Filter ocr-*.png -ErrorAction SilentlyContinue).Count -eq 0) ""
-Set-Clipboard "T:find:48213"; Start-Sleep 5; Snap "4-find"; Set-Clipboard "T:find:x"; Start-Sleep 2
-# 7. not idle: nothing is read
-Pic 500 200 "Zebra 777"; for($i=0;$i -lt 30;$i++){ [U]::SetCursorPos(300+$i,300); [U]::mouse_event(1,1,0,0,[UIntPtr]::Zero); Start-Sleep -m 200 }; $s = State; Check "waits while the mouse moves" ($s.clips[0].kind -eq "image" -and $s.clips[0].ocr -eq $null) $s.clips[0].ocr
-# 8. off: forgotten; an unused file goes, a used one stays after a restart
-Get-Process clipline | Stop-Process -Force; Start-Sleep 2; $s = State
-$f = "$cfg\rich\orphan.html"; "x" | Out-File $f; (Get-Item $f).LastWriteTime = (Get-Date).AddHours(-1); Get-ChildItem "$cfg\rich" | % { $_.LastWriteTime = (Get-Date).AddHours(-1) }; $have = @($s.clips | ? { $_.rich } | % { $_.rich })
-Start-Process $exe; Start-Sleep 45; Check "unused file removed, used ones kept ($($have.Count))" (-not (Test-Path $f) -and @($have | ? { -not (Test-Path $_) }).Count -eq 0) ((Get-ChildItem "$cfg\rich").Name -join ", ")
-Mem "restarted"
-Get-Content $log | Select-String "\[pic\]|clipboard:" | select -Last 60
-"$ok ok, $bad bad"
-$enc = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | ? { $_.MimeType -eq "image/jpeg" }
-$ep = New-Object Drawing.Imaging.EncoderParameters 1; $ep.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 50L
-foreach($n in "2-pasted","3-edge","4-find") { $f="$pwd\out\$n.png"; if(Test-Path $f){ $i=[Drawing.Image]::FromFile($f); $m=New-Object IO.MemoryStream; $i.Save($m,$enc,$ep); $s=[Convert]::ToBase64String($m.ToArray()); for($k=0;$k -lt $s.Length;$k+=4000){ "@@$n@@" + $s.Substring($k,[Math]::Min(4000,$s.Length-$k)) } } }
+
+foreach($on in "false","true","false","true") {
+ Get-Process clipline -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2; Remove-Item "$cfg\data.json","$cfg\images" -Recurse -Force -ErrorAction SilentlyContinue
+ ('{"lang":"en","seen_version":"1.30.0","hover_enabled":false,"update_mode":"off","pic_text":' + $on + '}') | Out-File "$cfg\settings.json" -Encoding ascii
+ Start-Process $exe; Start-Sleep 20; Mem "pic_text=$on started"
+ for($k=1;$k -le 10;$k++){ $L = 1..20 | % { "Row $_ of page $k has the number $($k*1000+$_) and more words after it" }; Pic 1920 1080 $L; Start-Sleep -m 3500 }
+ Start-Sleep 12; Mem "pic_text=$on 10 pictures"; Start-Sleep 40; Mem "pic_text=$on 40 s later"
+}
+Get-Content $log | Select-String "\[pic\]" | select -Last 5
