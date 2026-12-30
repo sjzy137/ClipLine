@@ -7,7 +7,7 @@ const P=[['en','zh'],['zh','en'],['en','zh-Hans'],['zh-Hans','en'],['en','es']];
 (async()=>{await log('UA',navigator.userAgent);await log('secure',isSecureContext,'Translator' in self,'LanguageDetector' in self);
 if(!('Translator' in self)){await log('DONE');return}
 for(const [s,t] of P){try{await log('avail',s,t,await Translator.availability({sourceLanguage:s,targetLanguage:t}))}catch(e){await log('avail err',s,t,String(e))}}
-await log('READY')})();
+for(let i=0;i<8;i++){const a=await Translator.availability({sourceLanguage:'en',targetLanguage:'zh'});if(a!=='unavailable'){await log('later',i,a);break}await new Promise(r=>setTimeout(r,10000))}await log('READY')})();
 let once=0;
 addEventListener('click',async()=>{if(once++)return;await log('click',navigator.userActivation.isActive);
 const T={en:'Please submit the monthly drilling report before Friday. The rig will be shut down for maintenance next week.',zh:'请各单位于周五前上报月度钻井报告，下周钻机停机检修。'};
@@ -35,12 +35,18 @@ def size():
             k=os.sep.join(os.path.relpath(r,prof).split(os.sep)[:3]); out[k]=out.get(k,0)+n
     return {k:round(v/1048576,1) for k,v in out.items() if v>2e6}
 def drive(w):
-    if ready.wait(90):
+    if ready.wait(150):
         print('PROBE before', size(), flush=True)
         for _ in range(4):
             pyautogui.click(w.x+300,w.y+300); time.sleep(1)
         done.wait(480)
     else: done.wait(5)
     time.sleep(3); print('PROBE after', size(), flush=True); os._exit(0)
+import sys, subprocess
+if 'edge' in sys.argv:
+    class W: x=50; y=150
+    exe=next(p for p in [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe'] if os.path.exists(p))
+    subprocess.Popen([exe,'--user-data-dir='+prof,'--no-first-run','--no-default-browser-check','--window-position=50,50','--window-size=800,650','http://localhost:8765/'])
+    drive(W)
 w=webview.create_window('probe','http://localhost:8765/',width=700,height=600,x=50,y=50,on_top=True)
 webview.start(drive,w,gui='edgechromium',private_mode=False,storage_path=prof)
