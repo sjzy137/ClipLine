@@ -23,6 +23,7 @@
     font-size: 13px; padding: 6px 14px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
   #bar { position: fixed; display: none; align-items: center; gap: 2px; background: var(--bar); border-radius: 10px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); cursor: default; }
   #bar button { position: relative; width: 36px; height: 34px; border: none; background: transparent; border-radius: 7px; cursor: pointer; color: var(--ink); display: grid; place-items: center; padding: 0; }
+  #bar button[hidden] { display: none; }
   #bar button:hover { background: var(--hover); }
   #bar button.on { background: var(--hover); color: var(--clay-text); }
   #bar button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -53,6 +54,7 @@
     <button data-a="pin"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg><kbd>P</kbd></button>
     <button data-a="color"><svg viewBox="0 0 24 24"><path d="M14.5 5.5l4 4"/><path d="M16.5 3.5a2.1 2.1 0 013 3l-2 2-3-3z"/><path d="M14.5 7.5L6 16l-1 3 3-1 8.5-8.5"/></svg><kbd>C</kbd></button>
     <button data-a="reselect"><svg viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><path d="M9 12h6"/></svg><kbd>A</kbd></button>
+    <button data-a="last" hidden><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 102.3-5.2L5 9"/><path d="M5 5v4h4M12 8.5V12l2.6 1.6"/></svg><kbd>R</kbd></button>
     <span class="sep"></span>
     <button data-a="cancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><kbd>Esc</kbd></button>
     <button data-a="hang" class="primary"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><kbd>↵</kbd></button>
@@ -65,11 +67,11 @@
   const bg = $("bg"), sel = $("sel"), hov = $("hov"), dims = [...document.querySelectorAll(".dim")], size = $("size"), bar = $("bar"), hint = $("hint"), tip = $("tip"), loupe = $("loupe");
 
   const L = {
-    zh: { hint: "拖动框选，或点击选中窗口 · 回车完成 · D 截整个桌面 · Esc 取消", hintColor: "点击取色 · Esc 返回", fail: "截图失败：", err: "失败：",
-      hang: "挂上绳（回车 / 双击选区）", annotate: "标注", ocr: "识别文字", qr: "识别二维码", pin: "钉在桌面", color: "取色（复制 HEX 并挂上绳）", reselect: "重新框选", cancel: "取消",
+    zh: { hint: "拖动框选，或点击选中窗口 · 回车完成 · D 截整个桌面 · Esc 取消", hintLast: "R 上次的区域", hintColor: "点击取色 · Esc 返回", fail: "截图失败：", err: "失败：",
+      hang: "挂上绳（回车 / 双击选区）", annotate: "标注", ocr: "识别文字", qr: "识别二维码", pin: "钉在桌面", color: "取色（复制 HEX 并挂上绳）", reselect: "重新框选", last: "上次截的区域", cancel: "取消",
       colorSub: "点击复制并挂上绳" },
-    en: { hint: "Drag to select, or click a window · Enter to finish · D: whole desktop · Esc to cancel", hintColor: "Click to pick · Esc to go back", fail: "Capture failed: ", err: "Failed: ",
-      hang: "Hang on the line (Enter / double-click)", annotate: "Annotate", ocr: "Recognise text", qr: "Read QR code", pin: "Pin to desktop", color: "Pick a colour (copies the HEX)", reselect: "Select again", cancel: "Cancel",
+    en: { hint: "Drag to select, or click a window · Enter to finish · D: whole desktop · Esc to cancel", hintLast: "R: last region", hintColor: "Click to pick · Esc to go back", fail: "Capture failed: ", err: "Failed: ",
+      hang: "Hang on the line (Enter / double-click)", annotate: "Annotate", ocr: "Recognise text", qr: "Read QR code", pin: "Pin to desktop", color: "Pick a colour (copies the HEX)", reselect: "Select again", last: "The region captured last", cancel: "Cancel",
       colorSub: "Click to copy and hang" },
   };
   // Diagnostics go to clipline-debug.log (only if that file exists next to the exe).
@@ -79,10 +81,13 @@
   log(`open ${window.innerWidth}x${window.innerHeight} dpr=${window.devicePixelRatio}`);
   let lang = "zh";
   const t = (k) => (L[lang] || L.zh)[k] || k;
-  const KEYS = { annotate: "E", ocr: "W", qr: "Q", pin: "P", color: "C", reselect: "A", cancel: "Esc", hang: "Enter" };
+  let last = null;      // the region captured last on this monitor, image pixels
+  let picking = false;
+  const hintText = () => t("hint") + (last ? " · " + t("hintLast") : "");
+  const KEYS = { annotate: "E", ocr: "W", qr: "Q", pin: "P", color: "C", reselect: "A", last: "R", cancel: "Esc", hang: "Enter" };
 
   function applyLang() {
-    hint.textContent = t("hint");
+    hint.textContent = picking ? t("hintColor") : hintText();
     bar.querySelectorAll("button").forEach((b) => { b.dataset.tip = `${t(b.dataset.a)}  ${KEYS[b.dataset.a] || ""}`.trim(); });
   }
   applyLang();
@@ -114,20 +119,22 @@
   let mode = null;      // null | "pending" | "new" | "move" | "resize"
   let start = null, orig = null, handle = "";
   let hovered = null;   // window under the cursor (CSS rect)
-  let picking = false, done = false;
+  let done = false;
   let mouse = { x: -1, y: -1 };
 
   invoke("get_shot_region").then((r) => { if (r) region = r; }).catch(() => {});
   invoke("get_shot_image").then((src) => {
     bg.onload = async () => {
       natW = bg.naturalWidth; natH = bg.naturalHeight;
-      await Promise.race([Promise.all([bg.decode().catch(() => {}), snaps]), sleep(1500)]);
+      await Promise.race([Promise.all([bg.decode().catch(() => {}), snaps, lastRegion]), sleep(1500)]);
       takeOver();
     };
     bg.onerror = () => failed("image");
     bg.src = src;
   }).catch(failed);
   const snaps = invoke("get_shot_windows").then((w) => { wins = w || []; updateHover(); }).catch(() => {});
+
+  const lastRegion = invoke("get_shot_last").then((r) => { last = r || null; bar.querySelector('[data-a="last"]').hidden = !last; applyLang(); }).catch(() => {});
 
   /* Until now a native window has covered this one with the same picture
      (freeze.rs), and the user may already have selected something there.
@@ -141,6 +148,7 @@
     if (h.cur) mouse = { x: h.cur[0] / sx(), y: h.cur[1] / sy() };
     if (h.other) others = true;
     if (h.sel) setSelection(fromImg(h.sel), true);
+    else if (h.last && last) setSelection(fromImg(last));   // R was pressed on the frozen picture
     else hint.style.display = others ? "none" : "block";
     if (h.cur) updateHover(); else drawHover();
     await painted();
@@ -241,6 +249,7 @@
     if (a === "cancel") { cancel(); return; }
     if (a === "color") { setPicking(!picking); return; }
     if (a === "reselect") { setPicking(false); setSelection(null); return; }
+    if (a === "last") { if (last) { setPicking(false); setSelection(fromImg(last)); updateHover(); } return; }
     if (!rect || rect.w < 3 || rect.h < 3) return;
     done = true;
     const p = toImg(rect);
@@ -257,7 +266,7 @@
     if (!quiet) sync({ picking: on });
     bar.querySelector('[data-a="color"]').classList.toggle("on", on);
     loupe.style.display = on && mouse.x >= 0 ? "block" : "none";
-    hint.textContent = on ? t("hintColor") : t("hint");
+    hint.textContent = on ? t("hintColor") : hintText();
     hint.style.display = on || (!rect && !others) ? "block" : "none";
     $("lsub").textContent = t("colorSub");
     if (on) { hovered = null; readPatch(); } else updateHover();
@@ -412,7 +421,7 @@
       invoke("finish_shot", { x: 0, y: 0, w: 1000000, h: 1000000, action: "hang" }).catch((err) => { hint.textContent = t("err") + err; hint.style.display = "block"; done = false; });
       return;
     }
-    const map = { e: "annotate", w: "ocr", q: "qr", p: "pin", c: "color", a: "reselect" };
+    const map = { e: "annotate", w: "ocr", q: "qr", p: "pin", c: "color", a: "reselect", r: "last" };
     if (map[k] && !e.ctrlKey && !e.altKey) { e.preventDefault(); act(map[k]); return; }
     if (rect && e.key.startsWith("Arrow")) {
       e.preventDefault();

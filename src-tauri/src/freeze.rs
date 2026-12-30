@@ -30,6 +30,8 @@ pub struct Early {
     pub dragging: bool,
     pub sel: Option<[i32; 4]>,
     pub cancelled: bool,
+    /// R: the region captured last (the overlay knows where that is).
+    pub last: bool,
     /// Handed over to the overlay: nothing counts any more.
     pub taken: bool,
 }
@@ -40,6 +42,7 @@ pub struct Handover {
     pub cur: (i32, i32),
     pub sel: Option<[i32; 4]>,
     pub cancelled: bool,
+    pub last: bool,
 }
 
 fn holds(r: &[i32; 4], (x, y): (i32, i32)) -> bool {
@@ -109,8 +112,17 @@ impl Early {
         // A click without a drag takes the window under the pointer.
         let r = if self.dragging { self.dragged() } else { self.under() };
         self.sel = r.filter(|r| r[2] >= 3 && r[3] >= 3);
+        self.last = false;
         self.down = None;
         self.dragging = false;
+    }
+
+    /// Whatever is done last counts: this, or a selection.
+    pub fn want_last(&mut self) {
+        if !self.taken && self.down.is_none() {
+            self.last = true;
+            self.sel = None;
+        }
     }
 
     /// `None` while the button is held: the drag is finished here first.
@@ -119,7 +131,7 @@ impl Early {
             return None;
         }
         self.taken = true;
-        Some(Handover { cur: self.cur, sel: self.sel, cancelled: self.cancelled })
+        Some(Handover { cur: self.cur, sel: self.sel, cancelled: self.cancelled, last: self.last })
     }
 }
 
@@ -148,7 +160,9 @@ mod imp {
         BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, PAINTSTRUCT, SRCCOPY,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_R, VK_RWIN, VK_SHIFT,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, GetCursorPos, GetMessageW, IsWindowVisible, KillTimer,
         LoadCursorW, PostMessageW, RegisterClassW, SendMessageW, SetLayeredWindowAttributes, SetTimer, SetWindowPos,
@@ -174,6 +188,7 @@ mod imp {
         line: i32,
         early: Early,
         since: Option<Instant>,
+        r_up: bool, // R was up since: a hotkey with R in it doesn't count
         up: bool,
         on_cancel: Option<fn()>,
     }
@@ -294,6 +309,7 @@ mod imp {
                     ..Default::default()
                 },
                 since: Some(Instant::now()),
+                r_up: false,
                 up: false,
                 on_cancel: Some(on_cancel),
             };
@@ -469,6 +485,18 @@ mod imp {
                 } else if GetAsyncKeyState(VK_ESCAPE.0 as i32) < 0 {
                     // (It never has the keyboard focus.)
                     cancel();
+                } else {
+                    let held = |k: VIRTUAL_KEY| GetAsyncKeyState(k.0 as i32) < 0;
+                    let (r, other) = (held(VK_R), held(VK_CONTROL) || held(VK_MENU) || held(VK_SHIFT) || held(VK_LWIN) || held(VK_RWIN));
+                    let hit = {
+                        let mut s = st();
+                        let hit = r && !other && s.r_up;
+                        s.r_up = !r;
+                        hit
+                    };
+                    if hit {
+                        change(h, |e| e.want_last());
+                    }
                 }
                 LRESULT(0)
             }
@@ -618,7 +646,7 @@ mod tests {
         assert_eq!(e.hole(), Some([1000, 200, 920, 300]));
         assert!(e.take().is_none());
         e.release();
-        assert_eq!(e.take(), Some(Handover { cur: (3000, 200), sel: Some([1000, 200, 920, 300]), cancelled: false }));
+        assert_eq!(e.take(), Some(Handover { cur: (3000, 200), sel: Some([1000, 200, 920, 300]), ..Default::default() }));
         // too late: the overlay has it now
         e.press();
         assert_eq!(e.down, None);
@@ -650,6 +678,23 @@ mod tests {
         e.moved(300, 11);
         e.release();
         assert_eq!(e.sel, None);
+    }
+
+    #[test]
+    fn last_region_or_a_selection() {
+        let mut e = two_screens();
+        e.moved(150, 150);
+        e.press();
+        e.want_last(); // not in the middle of a drag
+        assert!(!e.last);
+        e.release();
+        e.want_last();
+        assert_eq!((e.sel, e.last), (None, true));
+        e.press();
+        e.release();
+        assert_eq!((e.sel, e.last), (Some([100, 100, 400, 300]), false));
+        e.want_last();
+        assert!(e.take().unwrap().last);
     }
 
     #[test]

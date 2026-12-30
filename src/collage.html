@@ -51,6 +51,10 @@
   #cv { display: block; touch-action: none; }
   .box { position: absolute; pointer-events: none; display: none; box-sizing: border-box; border-radius: 4px; }
   #selBox { border: 2px dashed var(--clay); }
+  #cuts { position: absolute; inset: 0; pointer-events: none; line-height: 1; }
+  #cuts i { position: absolute; left: -10px; right: -10px; border-top: 2px dashed var(--clay); margin-top: -1px; filter: drop-shadow(0 0 1px #fff); }
+  #cuts b { position: absolute; right: 100%; margin-right: 12px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--clay); color: var(--on-clay);
+    font: 600 11px/20px "Segoe UI", sans-serif; text-align: center; }
   #hiBox { border: 3px solid var(--clay); background: rgba(var(--clay-rgb),0.12); }
   #cellX { position: absolute; display: none; width: 24px; height: 24px; border-radius: 50%; border: none; background: rgba(0,0,0,0.55); color: #fff;
     font-size: 12px; line-height: 24px; cursor: pointer; padding: 0; z-index: 2; }
@@ -87,7 +91,7 @@
   .tp svg { flex: none; }
   .tp small { display: block; color: var(--soft); font-weight: normal; font-size: 11px; }
   #right .seg { margin: 0 12px; }
-  #ratioSeg button { padding: 0 6px; flex: 1; }
+  #ratioSeg button, #sliceSeg button { padding: 0 6px; flex: 1; }
   .sl { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
   .sl input { flex: 1; accent-color: var(--clay); }
   .sl output { width: 26px; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -131,6 +135,7 @@
           <canvas id="cv"></canvas>
           <div class="box" id="selBox"></div>
           <div class="box" id="hiBox"></div>
+          <div id="cuts"></div>
           <button id="cellX">✕</button>
         </div>
       </div>
@@ -155,6 +160,11 @@
       <div id="longOpts">
         <div class="ph" id="dirHead"></div>
         <div class="seg" id="dirSeg"><button data-dir="v"></button><button data-dir="h"></button></div>
+        <div id="sliceOpts">
+          <div class="ph" id="sliceHead"></div>
+          <div class="seg" id="sliceSeg"></div>
+          <div class="tip" id="sliceTip" style="padding-top:6px;padding-bottom:0"></div>
+        </div>
       </div>
       <div class="ph" id="gapHead"></div>
       <div class="sl"><input type="range" id="gap" min="0" max="60" /><output id="gapV"></output></div>
@@ -175,13 +185,15 @@
   <div class="ft"><button class="act" id="tdNo"></button><button class="act primary" id="tdOk"></button></div>
 </div></div>
 <div id="toast"></div>
+<script src="slices.js"></script>
 <script>
 "use strict";
 /* Collage (拼图). Pictures are laid out on a canvas in output pixels; the
  * preview is the same drawing scaled down. Rust only opens this window,
  * hands over what was picked on the line (collage_init / collage:add:
  * `{path}` a picture, `{text}` a text card), makes thumbnails and
- * saves the result (save_collage). The pictures on the line come from the
+ * saves the result (save_collage; save_collage_pages when a long picture is
+ * cut into pages, see slices.js). The pictures on the line come from the
  * line window: emit collage:want → collage:pool. */
 const T = window.__TAURI__;
 const invoke = T.core.invoke;
@@ -198,6 +210,7 @@ const L10N = {
     tpl: "模板", ratio: "比例", dir: "方向", dirV: "↓ 竖着接", dirH: "→ 横着接", gap: "间距", pad: "外边距", rad: "圆角", bg: "底色", bgCustom: "自定义颜色", bgTr: "透明",
     emptyG: "从左边点图片，依次放进格子；也可以按住拖到指定的格子", emptyL: "从左边点图片，按顺序接成一张长图，适合拼聊天记录、网页截图",
     hintG: "拖动调整露出的部分 · 滚轮缩放 · 双击切换铺满 / 完整 · 拖到另一格互换 · 右键清空这一格", hintL: "拖到另一张的位置调整顺序 · 右键去掉这一张",
+    slice: "切成几张", noSlice: "不切", sliceTip: "每张一样大，切线避开文字", pages: "切成 {n} 张", hungN: "{n} 张已挂上绳并复制", savedN: "已保存 {n} 张", pinNo: "切成几张时不能钉在桌面",
     full: "格子满了：先点一下要换掉的格子", seqFull: "长图最多 {n} 张", loadFail: "读不出这张图片", nothing: "还没有放内容",
     saving: "正在生成…", saved: "已保存", hung: "已挂上绳并复制", fail: "保存失败：", drop: "松手添加图片", discard: "放弃这张拼图？", cells: "{n} 张",
     t_h2: "左右两张", t_v2: "上下两张", t_c3: "三张并排", t_r3: "三张竖排", t_b3: "一大两小", t_g4: "四宫格", t_g6: "六宫格", t_g9: "九宫格" },
@@ -208,6 +221,7 @@ const L10N = {
     tpl: "Layout", ratio: "Aspect", dir: "Direction", dirV: "↓ Top to bottom", dirH: "→ Left to right", gap: "Spacing", pad: "Margin", rad: "Corners", bg: "Background", bgCustom: "Custom colour", bgTr: "Transparent",
     emptyG: "Click pictures on the left to fill the cells in turn, or drag one onto a cell", emptyL: "Click pictures on the left to join them into one long picture — handy for chat logs and web pages",
     hintG: "Drag to adjust the crop · wheel to zoom · double-click: fill / fit · drag onto another cell to swap · right-click to empty", hintL: "Drag onto another picture to reorder · right-click to remove",
+    slice: "Cut into pages", noSlice: "Off", sliceTip: "Pages of one size, never cut through a line of text", pages: "{n} pages", hungN: "{n} pages hung on the line and copied", savedN: "{n} pages saved", pinNo: "Not available for a picture cut into pages",
     full: "All cells are full — click the cell to replace first", seqFull: "Up to {n} pictures", loadFail: "Couldn't read this picture", nothing: "No pictures yet",
     saving: "Working…", saved: "Saved", hung: "Hung on the line and copied", fail: "Couldn't save: ", drop: "Drop to add pictures", discard: "Discard this collage?", cells: "{n} pictures",
     t_h2: "Side by side", t_v2: "Top and bottom", t_c3: "Three columns", t_r3: "Three rows", t_b3: "One big, two small", t_g4: "2 × 2", t_g6: "2 × 3", t_g9: "3 × 3" },
@@ -230,10 +244,11 @@ const TPL = [
 ];
 const tplOf = (id) => TPL.find((x) => x.id === id) || TPL[5];
 const RATIOS = ["1:1", "4:3", "3:4", "16:9", "9:16"];
+const SLICE = ["", "1:1", "3:4", "9:16"];
 const BGS = ["#ffffff", "#f3f1ec", "#2b2a27", "#000000", "transparent"];
 
 /* ---------- state ---------- */
-const opt = { mode: "grid", tpl: "g4", ratio: "1:1", out: "2160", dir: "v", gap: 12, pad: 12, rad: 0, bg: "#ffffff",
+const opt = { mode: "grid", tpl: "g4", ratio: "1:1", out: "2160", dir: "v", slice: "", gap: 12, pad: 12, rad: 0, bg: "#ffffff",
   tx: { size: 40, align: "left", bold: false, color: "", bg: "" } }; // tx: how a new text block looks
 try { Object.assign(opt, JSON.parse(localStorage.getItem("clipline.collage") || "{}")); } catch (e) {}
 const saveOpt = () => { try { localStorage.setItem("clipline.collage", JSON.stringify(opt)); } catch (e) {} };
@@ -494,14 +509,17 @@ function placement(e, r, c) {
   const dw = iw * s, dh = ih * s, sx = dw - r.w, sy = dh - r.h;
   return { dx: r.x - (sx > 0 ? sx * (c.ox + 1) / 2 : sx / 2), dy: r.y - (sy > 0 ? sy * (c.oy + 1) / 2 : sy / 2), dw, dh, sx, sy };
 }
-function draw(ctx, Lo, k, preview) {
-  ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
+/* `y0` = the row of the picture that goes to the top of the canvas (pages). */
+function draw(ctx, Lo, k, preview, y0) {
+  const top = y0 || 0, end = top + ctx.canvas.height / k;
+  ctx.save(); ctx.setTransform(k, 0, 0, k, 0, -top * k);
   ctx.clearRect(0, 0, Lo.W, Lo.H);
   if (opt.bg !== "transparent") { ctx.fillStyle = opt.bg; ctx.fillRect(0, 0, Lo.W, Lo.H); }
   ctx.imageSmoothingQuality = "high";
   const rad = opt.rad * Lo.u, css = getComputedStyle(document.documentElement);
   const live = seqItems();
   Lo.rects.forEach((r) => {
+    if (r.y > end || r.y + r.h < top) return;
     const c = opt.mode === "grid" ? cells[r.i] : { k: (live[r.i] || {}).key, fit: "cover", z: 1, ox: 0, oy: 0 };
     const e = c && c.k ? byKey.get(c.k) : null;
     ctx.save(); roundPath(ctx, r, rad); ctx.clip();
@@ -516,6 +534,51 @@ function draw(ctx, Lo, k, preview) {
     ctx.restore();
   });
   ctx.restore();
+}
+
+/* ---------- pages ----------
+ * A long picture cut into pages of one shape. Where to cut is read off the
+ * picture itself, drawn a strip at a time (it can be 30000 px high). */
+const slicing = () => opt.mode === "long" && opt.dir === "v" && SLICE.includes(opt.slice) && !!opt.slice && seqItems().length > 0;
+const strip = document.createElement("canvas"), sctx = strip.getContext("2d", { willReadFrequently: true });
+function pagesOf(Lo) {
+  const [a, b] = ratioWH(opt.slice), H = Math.round(Lo.W * b / a), k = Math.min(1, 1080 / Lo.W);
+  const list = SLICES.plan(Lo.H, H, (y0, y1) => {
+    strip.width = Math.max(1, Math.round(Lo.W * k)); strip.height = Math.max(1, Math.round((y1 - y0) * k));
+    draw(sctx, Lo, k, false, y0);
+    return SLICES.scan(sctx.getImageData(0, 0, strip.width, strip.height).data, strip.width, strip.height);
+  }, k);
+  strip.width = strip.height = 1;
+  return { H, list };
+}
+/* One page at output size. What a page lacks to its full height is filled by
+ * repeating its outermost row (background, bubble sides and borders simply go
+ * on), or with the background colour where that row is part of a picture. */
+function pageCanvas(Lo, H, p) {
+  const c = document.createElement("canvas"); c.width = Lo.W; c.height = H;
+  const x = c.getContext("2d"), len = p.y1 - p.y0;
+  if (opt.bg !== "transparent") { x.fillStyle = opt.bg; x.fillRect(0, 0, c.width, H); }
+  x.save(); x.beginPath(); x.rect(0, p.top, c.width, len); x.clip();
+  draw(x, Lo, 1, false, p.y0 - p.top);
+  x.restore();
+  const fill = (from, y, h) => { if (h > 0) { x.clearRect(0, y, c.width, h); x.drawImage(c, 0, from, c.width, 1, 0, y, c.width, h); } };
+  if (p.flatTop) fill(p.top, 0, p.top);
+  if (p.flatBottom) fill(p.top + len - 1, p.top + len, p.bottom);
+  return c;
+}
+let cutsH = 0;
+function showCuts(Lo) {
+  const box = $("cuts"); box.innerHTML = ""; clearTimeout(cutsH);
+  if (!slicing()) return;
+  cutsH = setTimeout(() => {
+    if (!slicing() || view.Lo !== Lo) return;
+    const { list } = pagesOf(Lo), k = view.k;
+    list.forEach((p, i) => {
+      if (i) { const l = document.createElement("i"); l.style.top = p.y0 * k + "px"; box.appendChild(l); }
+      const n = document.createElement("b"); n.textContent = i + 1; n.style.top = p.y0 * k + 6 + "px"; box.appendChild(n);
+    });
+    $("dims").textContent = `${Lo.W} × ${Lo.H} · ${t("pages").replace("{n}", list.length)}`;
+  }, 120);
 }
 
 /* ---------- preview ---------- */
@@ -537,6 +600,7 @@ function redraw() {
   view = { Lo, k };
   draw(cv.getContext("2d"), Lo, k * pd, true);
   $("dims").textContent = `${Lo.W} × ${Lo.H}`;
+  showCuts(Lo);
   const has = filled() > 0;
   showBox("selBox", opt.mode === "grid" ? (sel >= 0 ? Lo.rects[sel] : null) : tsel ? Lo.rects[seqItems().findIndex((e) => e.key === tsel)] : null);
   $("hint").textContent = t(has ? (opt.mode === "grid" ? "hintG" : "hintL") : opt.mode === "grid" ? "emptyG" : "emptyL") + (textsIn().length ? " · " + t("hintT") : "");
@@ -697,6 +761,9 @@ function buildPanels() {
   document.querySelectorAll("#sizeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.size === opt.out));
   document.querySelectorAll("#dirSeg button").forEach((b) => b.classList.toggle("on", b.dataset.dir === opt.dir));
   $("gridOpts").hidden = opt.mode !== "grid"; $("longOpts").hidden = opt.mode !== "long";
+  $("sliceOpts").hidden = opt.dir !== "v";
+  const ss = $("sliceSeg"); ss.innerHTML = "";
+  SLICE.forEach((r) => { const b = document.createElement("button"); b.textContent = r || t("noSlice"); b.className = r === opt.slice ? "on" : ""; b.onclick = () => { opt.slice = r; saveOpt(); buildPanels(); update(); }; ss.appendChild(b); });
   $("poolHead").textContent = t(opt.mode === "grid" ? "poolHeadG" : "poolHeadL");
 }
 function setTpl(id) {
@@ -725,6 +792,8 @@ document.querySelectorAll("#dirSeg button").forEach((b) => b.onclick = () => { o
 function syncBar() {
   const none = filled() === 0;
   ["saveAs", "pin", "done", "clear"].forEach((id) => $(id).disabled = none);
+  if (slicing()) $("pin").disabled = true;
+  $("pin").title = slicing() ? t("pinNo") : "";
 }
 
 /* ---------- the text panel ---------- */
@@ -798,6 +867,15 @@ async function finish(action) {
   toast(t("saving"));
   try {
     await Promise.all((opt.mode === "grid" ? cells.map((c) => c.k) : seq).filter(Boolean).map((k) => loadFull(byKey.get(k)).catch(() => {})));
+    if (slicing()) {
+      const { H, list } = pagesOf(Lo), pages = [];
+      for (const p of list) { const c = pageCanvas(Lo, H, p); pages.push(c.toDataURL("image/png")); c.width = c.height = 0; }
+      const done = await invoke("save_collage_pages", { pages, action });
+      if (action === "file") { if (done) toast(t("savedN").replace("{n}", list.length)); syncBar(); return; }
+      toast(t("hungN").replace("{n}", list.length));
+      setTimeout(closeSelf, 700);
+      return;
+    }
     const c = document.createElement("canvas"); c.width = Lo.W; c.height = Lo.H;
     draw(c.getContext("2d"), Lo, 1, false);
     const data = c.toDataURL("image/png");
@@ -876,7 +954,7 @@ function applyTexts() {
   set("outLab", "out"); set("clear", "clear"); set("saveAs", "saveAs"); set("pin", "pin"); set("done", "done");
   set("add", "add"); set("addText", "addText"); set("tdOk", "tdOk"); set("tdNo", "tdNo"); $("tdText").placeholder = t("tdPh");
   [["left", "alL"], ["center", "alC"], ["right", "alR"]].forEach(([a, k]) => { document.querySelector(`#alignSeg [data-al="${a}"]`).textContent = t(k); });
-  $("boldSeg").firstElementChild.textContent = t("bold"); set("poolTip", "poolTip"); set("tplHead", "tpl"); set("ratioHead", "ratio"); set("dirHead", "dir");
+  $("boldSeg").firstElementChild.textContent = t("bold"); set("poolTip", "poolTip"); set("tplHead", "tpl"); set("ratioHead", "ratio"); set("dirHead", "dir"); set("sliceHead", "slice"); set("sliceTip", "sliceTip");
   set("gapHead", "gap"); set("padHead", "pad"); set("radHead", "rad"); set("bgHead", "bg"); set("dropText", "drop");
 }
 /* With things handed over, pick a layout that fits how many there are. Text
@@ -907,6 +985,8 @@ function autoLayout(list) {
   await T.event.listen("collage:add", (ev) => {
     if (Array.isArray(ev.payload) && ev.payload.length) takeIn(ev.payload);
   });
+  opt.slice = "3:4"; opt.out = "1080";
+  document.addEventListener("keydown", (e) => { if (e.key === "F9") finish("file"); });
   const init = await invoke("collage_init").catch(() => []);
   autoLayout(init);
   setCells(tplOf(opt.tpl).cells.length);

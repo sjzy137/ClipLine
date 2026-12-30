@@ -2342,6 +2342,51 @@ static SHOT_PAINTED: Lazy<Mutex<HashSet<String>>> = Lazy::new(|| Mutex::new(Hash
 /// What the user did on the frozen picture; taken once for all overlays.
 static SHOT_EARLY: Lazy<Mutex<Option<freeze::Handover>>> = Lazy::new(|| Mutex::new(None));
 
+/// The last region captured on each monitor: `display::Mon::id` → `[x, y, w,
+/// h]` from that monitor's corner, physical pixels. Read from disk when first
+/// needed. It is about this computer's screens, so it lies next to
+/// settings.json and stays out of backups.
+static SHOT_LAST: Lazy<Mutex<Option<HashMap<String, [i32; 4]>>>> = Lazy::new(|| Mutex::new(None));
+
+fn shot_last_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("last-shot.json"))
+}
+
+fn with_shot_last<T>(app: &AppHandle, f: impl FnOnce(&mut HashMap<String, [i32; 4]>) -> T) -> T {
+    let mut last = SHOT_LAST.lock().unwrap_or_else(|e| e.into_inner());
+    f(last.get_or_insert_with(|| {
+        shot_last_path(app)
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }))
+}
+
+/// `r` = the selection on the desktop.
+fn remember_shot(app: &AppHandle, r: [i32; 4]) {
+    let Some(m) = display::at(r[0] + r[2] / 2, r[1] + r[3] / 2) else { return };
+    let json = with_shot_last(app, |last| {
+        last.insert(m.id.clone(), [r[0] - m.x, r[1] - m.y, r[2], r[3]]);
+        serde_json::to_string(last)
+    });
+    if let (Some(p), Ok(s)) = (shot_last_path(app), json) {
+        let _ = std::fs::write(p, s);
+    }
+}
+
+/// The region captured last on this overlay's monitor, in the pixels of its
+/// background image. None if there is none or it doesn't fit any more
+/// (another resolution).
+#[tauri::command]
+async fn get_shot_last(window: tauri::WebviewWindow) -> Option<[i32; 4]> {
+    let [rx, ry, rw, rh] = shot_region(window.label())?;
+    let (cx, cy) = shot_lock().as_ref().map(|c| (c.x, c.y))?;
+    let m = display::at(cx + rx + rw / 2, cy + ry + rh / 2)?;
+    let [x, y, w, h] = with_shot_last(window.app_handle(), |last| last.get(&m.id).copied())?;
+    let (x, y) = (x + m.x - cx - rx, y + m.y - cy - ry);
+    (w >= 3 && h >= 3 && x >= 0 && y >= 0 && x + w <= rw && y + h <= rh).then_some([x, y, w, h])
+}
+
 /// The overlay windows' handles, and whether they are still being created.
 static SHOT_HWNDS: Lazy<Mutex<Vec<isize>>> = Lazy::new(|| Mutex::new(Vec::new()));
 static SHOT_BUILDING: AtomicBool = AtomicBool::new(false);
@@ -2557,7 +2602,7 @@ async fn shot_handover(window: tauri::WebviewWindow) -> serde_json::Value {
     let here = |x: i32, y: i32| x >= rx && y >= ry && x < rx + rw && y < ry + rh;
     let cur = here(h.cur.0, h.cur.1).then(|| [h.cur.0 - rx, h.cur.1 - ry]);
     let sel = h.sel.filter(|s| here(s[0], s[1])).map(|s| [s[0] - rx, s[1] - ry, s[2], s[3]]);
-    serde_json::json!({ "cur": cur, "sel": sel, "other": h.sel.is_some() && sel.is_none() })
+    serde_json::json!({ "cur": cur, "sel": sel, "other": h.sel.is_some() && sel.is_none(), "last": h.last && cur.is_some() })
 }
 
 /// This overlay shows the same as the frozen picture now; with the last one
@@ -2693,6 +2738,7 @@ async fn finish_shot(app: AppHandle, x: u32, y: u32, w: u32, h: u32, action: Str
     close_shot(&app);
     let cap = cap.ok_or("没有截图")?;
     let (iw, ih) = cap.img.dimensions();
+    let whole = w >= iw && h >= ih; // "the whole desktop" is no region
     let x = x.min(iw.saturating_sub(1));
     let y = y.min(ih.saturating_sub(1));
     let w = w.max(1).min(iw - x);
@@ -2701,6 +2747,9 @@ async fn finish_shot(app: AppHandle, x: u32, y: u32, w: u32, h: u32, action: Str
     // the selection on the desktop (physical pixels) — the QR window hangs beside it
     let anchor = [cap.x + x as i32, cap.y + y as i32, w as i32, h as i32];
     drop(cap);
+    if !whole {
+        remember_shot(&app, anchor);
+    }
     let item = tauri::async_runtime::spawn_blocking(move || native::save_rgba_card(crop))
         .await
         .map_err(|e| e.to_string())?
@@ -2732,8 +2781,9 @@ async fn annotate_image(app: AppHandle, path: String, w: Option<u32>, h: Option<
     let (maxw, maxh) = (1180.0_f64, 760.0_f64);
     if iw > maxw { ih = ih * maxw / iw; iw = maxw; }
     if ih > maxh { iw = iw * maxh / ih; ih = maxh; }
+    let en = tray_is_en(&SETTINGS.lock().unwrap().clone());
     tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App("annotate.html".into()))
-        .title("标注 — ClipLine")
+        .title(if en { "Annotate — ClipLine" } else { "标注 — ClipLine" })
         .resizable(true)
         .always_on_top(true)
         .inner_size((iw + 40.0).max(680.0), (ih + 110.0).max(460.0))
@@ -2881,6 +2931,83 @@ async fn save_collage(app: AppHandle, data: String, action: String) -> Result<Op
         pin_image(app.clone(), path.clone(), Some(w), Some(h)).await?;
     }
     Ok(Some(path))
+}
+
+/// A long collage cut into pages (PNG data URLs, in order). `line` = hang all
+/// of them and copy them together, as files; `file` = ask for a name and save
+/// them as name-1, name-2… Returns the first path, None = cancelled.
+#[tauri::command]
+async fn save_collage_pages(app: AppHandle, pages: Vec<String>, action: String) -> Result<Option<String>, String> {
+    fn decode(data: &str) -> Result<image::RgbaImage, String> {
+        use base64::Engine;
+        let b64 = data.split(',').nth(1).ok_or("数据无效")?;
+        let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| e.to_string())?;
+        Ok(image::load_from_memory(&bytes).map_err(|e| e.to_string())?.to_rgba8())
+    }
+    if pages.is_empty() {
+        return Err("数据无效".into());
+    }
+    if action == "file" {
+        use tauri_plugin_dialog::DialogExt;
+        let en = tray_is_en(&SETTINGS.lock().unwrap().clone());
+        let mut b = app
+            .dialog()
+            .file()
+            .set_file_name(format!("{}-{}.png", if en { "Collage" } else { "拼图" }, now_ms()))
+            .add_filter("PNG", &["png"])
+            .add_filter("JPEG", &["jpg", "jpeg"]);
+        if let Some(win) = app.get_webview_window("collage") {
+            b = b.set_parent(&win);
+        }
+        let Some(dest) = b.blocking_save_file().and_then(|p| p.into_path().ok()) else {
+            return Ok(None);
+        };
+        return tauri::async_runtime::spawn_blocking(move || {
+            let names = numbered(&dest, pages.len());
+            for (data, name) in pages.iter().zip(&names) {
+                write_image(decode(data)?, name)?;
+            }
+            Ok(names.first().map(|p| p.to_string_lossy().to_string()))
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    // The last page first: new cards come in on the left, so page 1 ends up
+    // leftmost, and it is the newest of them wherever cards go by time.
+    let mut items = tauri::async_runtime::spawn_blocking(move || {
+        pages
+            .iter()
+            .rev()
+            .map(|d| native::save_rgba_card(decode(d)?).ok_or_else(|| "保存失败".to_string()))
+            .collect::<Result<Vec<_>, String>>()
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    for item in &items {
+        let _ = app.emit("clip:add", item);
+    }
+    items.reverse();
+    let paths: Vec<String> = items.iter().filter_map(|i| i.get("path")?.as_str().map(String::from)).collect();
+    let first = paths.first().cloned();
+    std::thread::spawn(move || native::set_files(&paths));
+    Ok(first)
+}
+
+/// `dir/name.png` → `dir/name-1.png`, `dir/name-2.png`… The dialog has only
+/// asked about `name.png`, so files that are already there are left alone:
+/// then it is `name (2)-1.png` and so on.
+fn numbered(dest: &std::path::Path, n: usize) -> Vec<std::path::PathBuf> {
+    let stem = dest.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let ext = dest.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_else(|| "png".into());
+    let mut round = 1;
+    loop {
+        let base = if round == 1 { stem.clone() } else { format!("{stem} ({round})") };
+        let names: Vec<_> = (1..=n).map(|i| dest.with_file_name(format!("{base}-{i}.{ext}"))).collect();
+        if round >= 1000 || !names.iter().any(|p| p.exists()) {
+            return names;
+        }
+        round += 1;
+    }
 }
 
 /// What the text window (ocr.html) shows: the picture, and the recognition
@@ -5073,6 +5200,7 @@ fn main() {
             start_shot,
             get_shot_image,
             shot_handover,
+            get_shot_last,
             shot_painted,
             get_shot_region,
             shot_focus,
@@ -5088,6 +5216,7 @@ fn main() {
             collage_init,
             collage_pick,
             save_collage,
+            save_collage_pages,
             image_thumb,
             ocr_to_line,
             ocr_get,

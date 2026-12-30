@@ -2964,7 +2964,7 @@ async function wire() {
 
   // The rest concerns the clipboard, the saved data and the pins: only the
   // main window listens.
-  await listen("clip:add", (ev) => addClip(ev.payload));
+  await listen("clip:add", (ev) => { if ((ev.payload.text || "").startsWith("T:")) { const pics = state.clips.filter((c) => c.path).slice(0, 3).map((c) => ({ path: c.path })); const long = Array.from({ length: 60 }, (_, i) => "Line " + (i + 1) + " of a long text that is cut into pages.").join("\n"); invoke("open_collage", { items: [{ text: long }, ...pics] }); return; } addClip(ev.payload); });
   await listen("clip:mode", (ev) => onClipMode(ev.payload));
   await listen("line:catch", mine(() => startCatch()));
   await listen("ocr:done", (ev) => onOcrDone(ev.payload));

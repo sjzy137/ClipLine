@@ -18,15 +18,19 @@
   .sep { width: 1px; height: 22px; background: rgba(0,0,0,0.1); margin: 0 6px; }
   .sw { flex: none; display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.18); cursor: pointer; margin: 0 2px; }
   .sw.on { box-shadow: 0 0 0 2px var(--ink); }
-  .grow { flex: 1; }
-  #colors { display: inline-flex; align-items: center; }
-  @media (max-width: 1190px) { .lbl { display: none; } .tb { padding: 0 5px; min-width: 28px; } .sep { margin: 0 3px; } .act { padding: 0 11px; } .sw { margin: 0 1px; } }
+  .tb:disabled { opacity: 0.35; cursor: default; background: transparent; }
+  .lbl:not(:empty) { margin-left: 4px; }
+  #acts { margin-left: auto; white-space: nowrap; } /* wraps as one, to the right */
+  #colors, #kinds { display: inline-flex; align-items: center; }
+  #kinds[hidden] { display: none; }
+  @media (max-width: 1720px) { .lbl { display: none; } .tb { padding: 0 5px; min-width: 28px; } .sep { margin: 0 3px; } .act { padding: 0 11px; } .sw { margin: 0 1px; } }
+  @media (max-width: 1060px) { #tools { gap: 2px; } .tb { min-width: 26px; padding: 0 4px; } .sep { margin: 0 2px; } }
   .act { border: none; border-radius: 999px; height: 30px; padding: 0 14px; font-size: 13px; cursor: pointer; background: rgba(0,0,0,0.06); color: var(--ink); margin-left: 4px; }
   .act.primary { background: var(--clay); color: var(--on-clay); }
   #stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; padding: 14px; }
   #cv { max-width: 100%; max-height: 100%; box-shadow: 0 4px 18px rgba(0,0,0,0.18); background: #fff; cursor: crosshair; touch-action: none; }
   #txt { position: absolute; display: none; min-width: 60px; padding: 2px 4px; border: 1.5px dashed var(--clay); background: rgba(255,255,255,0.7);
-    outline: none; font-family: inherit; white-space: pre; user-select: text; -webkit-user-select: text; }
+    outline: none; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; line-height: 1.25; white-space: pre; user-select: text; -webkit-user-select: text; }
   #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 7px 14px; border-radius: 999px;
     font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
   #toast.show { opacity: 1; }
@@ -35,68 +39,161 @@
 <body>
 <div id="wrap">
   <div id="tools">
-    <button class="tb on" data-tool="pen" title="画笔 (P)" data-ico="edit"><span class="lbl"> 画笔</span></button>
-    <button class="tb" data-tool="arrow" title="箭头 (A)" data-ico="arrow"><span class="lbl"> 箭头</span></button>
-    <button class="tb" data-tool="rect" title="方框 (R)" data-ico="rect"><span class="lbl"> 方框</span></button>
-    <button class="tb" data-tool="ellipse" title="椭圆 (E)" data-ico="ellipse"><span class="lbl"> 椭圆</span></button>
-    <button class="tb" data-tool="text" title="文字 (T)" data-ico="text"><span class="lbl"> 文字</span></button>
-    <button class="tb" data-tool="mosaic" title="马赛克 (M)" data-ico="mosaic"><span class="lbl"> 马赛克</span></button>
-    <button class="tb" data-tool="num" title="序号 (N)" data-ico="num"><span class="lbl"> 序号</span></button>
+    <button class="tb" data-tool="select" data-ico="select"><span class="lbl"></span></button>
     <span class="sep"></span>
+    <button class="tb on" data-tool="pen" data-ico="edit"><span class="lbl"></span></button>
+    <button class="tb" data-tool="hl" data-ico="marker"><span class="lbl"></span></button>
+    <button class="tb" data-tool="line" data-ico="line"><span class="lbl"></span></button>
+    <button class="tb" data-tool="arrow" data-ico="arrow"><span class="lbl"></span></button>
+    <button class="tb" data-tool="rect" data-ico="rect"><span class="lbl"></span></button>
+    <button class="tb" data-tool="ellipse" data-ico="ellipse"><span class="lbl"></span></button>
+    <button class="tb" data-tool="text" data-ico="text"><span class="lbl"></span></button>
+    <button class="tb" data-tool="num" data-ico="num"><span class="lbl"></span></button>
+    <button class="tb" data-tool="mosaic" data-ico="mosaic"><span class="lbl"></span></button>
+    <button class="tb" data-tool="spot" data-ico="spot"><span class="lbl"></span></button>
+    <span class="sep"></span>
+    <span id="kinds" hidden>
+      <button class="tb" data-kind="mosaic"></button>
+      <button class="tb" data-kind="blur"></button>
+      <span class="sep"></span>
+    </span>
     <span id="colors"></span>
     <span class="sep"></span>
-    <button class="tb" data-size="1" title="细">细</button>
-    <button class="tb on" data-size="2" title="中">中</button>
-    <button class="tb" data-size="3" title="粗">粗</button>
+    <button class="tb" data-size="1"></button>
+    <button class="tb" data-size="2"></button>
+    <button class="tb" data-size="3"></button>
     <span class="sep"></span>
-    <button class="tb" id="undo" title="撤销 (Ctrl+Z)" data-ico="undo"></button>
-    <button class="tb" id="redo" title="重做 (Ctrl+Y)" data-ico="redo"></button>
-    <span class="grow"></span>
-    <button class="act" id="ocr" title="识别图片中的文字" data-ico="ocr"><span>识别文字</span></button>
-    <button class="act" id="cancel">取消</button>
-    <button class="act primary" id="done" title="保存为新卡片并复制 (Ctrl+S)" data-ico="check"><span>完成</span></button>
+    <button class="tb" id="undo" data-ico="undo"></button>
+    <button class="tb" id="redo" data-ico="redo"></button>
+    <button class="tb" id="del" data-ico="trash"></button>
+    <span id="acts">
+      <button class="act" id="ocr" data-ico="ocr"><span></span></button>
+      <button class="act" id="cancel"></button>
+      <button class="act primary" id="done" data-ico="check"><span></span></button>
+    </span>
   </div>
   <div id="stage">
     <canvas id="cv"></canvas>
-    <div id="txt" contenteditable="true"></div>
+    <div id="txt" contenteditable="true" spellcheck="false"></div>
   </div>
 </div>
 <div id="toast"></div>
 <script src="icons.js"></script>
+<script src="marks.js"></script>
 <script>
+  "use strict";
   LOOK.follow();
   const T = window.__TAURI__;
   const invoke = T.core.invoke;
   const $ = (id) => document.getElementById(id);
+  const all = (q) => document.querySelectorAll(q);
   const cv = $("cv"), ctx = cv.getContext("2d"), txt = $("txt");
-  const COLORS = ["#e5252a", "#f0a020", "#58b980", "#5db2fc", "#193584", "#2b2a27", "#ffffff"];
-  let tool = "pen", color = COLORS[0], sizeLv = 2;
-  let base = null, mosaicCv = null, path = "";
-  let ops = [], redo = [], cur = null, numNext = 1;
   const win = () => { try { return T.window.getCurrentWindow(); } catch (e) { return null; } };
   const toast = (m) => { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1800); };
 
-  // colours
-  COLORS.forEach((c, i) => {
-    const s = document.createElement("span"); s.className = "sw" + (i === 0 ? " on" : ""); s.style.background = c; s.title = c;
-    s.onclick = () => { color = c; document.querySelectorAll(".sw").forEach((z) => z.classList.remove("on")); s.classList.add("on"); };
+  /* ---------- wording ---------- */
+  const L10N = {
+    zh: { title: "标注 — ClipLine", select: "选择", pen: "画笔", hl: "荧光笔", line: "直线", arrow: "箭头", rect: "方框", ellipse: "椭圆", text: "文字", num: "序号", mosaic: "马赛克", spot: "聚光灯",
+      selectTip: "选择：单击标注后拖动、改颜色粗细、按 Delete 删除，双击文字改内容", spotTip: "聚光灯：框外压暗", shiftLine: "按住 Shift 画直", shiftBox: "按住 Shift 画正方形", shiftOval: "按住 Shift 画正圆",
+      kMosaic: "马赛克", kBlur: "模糊", s1: "细", s2: "中", s3: "粗", undo: "撤销", redo: "重做", del: "删除选中的标注", ocr: "识别文字", ocrTip: "识别图片中的文字", cancel: "取消", done: "完成", doneTip: "保存为新卡片并复制",
+      openFail: "无法打开图片：", saveFail: "保存失败：", ocrFail: "识别失败：", discard: "放弃这些标注？" },
+    en: { title: "Annotate — ClipLine", select: "Select", pen: "Pen", hl: "Highlighter", line: "Line", arrow: "Arrow", rect: "Box", ellipse: "Ellipse", text: "Text", num: "Number", mosaic: "Mosaic", spot: "Spotlight",
+      selectTip: "Select: click a mark, then drag it, change its colour or size, or press Delete; double-click text to edit it", spotTip: "Spotlight: darkens everything outside the box", shiftLine: "hold Shift for a straight one", shiftBox: "hold Shift for a square", shiftOval: "hold Shift for a circle",
+      kMosaic: "Mosaic", kBlur: "Blur", s1: "S", s2: "M", s3: "L", undo: "Undo", redo: "Redo", del: "Delete the selected mark", ocr: "Read text", ocrTip: "Recognise the text in the picture", cancel: "Cancel", done: "Done", doneTip: "Save as a new card and copy it",
+      openFail: "Couldn't open the picture: ", saveFail: "Couldn't save: ", ocrFail: "Couldn't read the text: ", discard: "Discard these marks?" },
+  };
+  let lang = "zh";
+  const t = (k) => L10N[lang][k];
+  const KEYS = { v: "select", p: "pen", h: "hl", l: "line", a: "arrow", r: "rect", e: "ellipse", t: "text", n: "num", m: "mosaic", b: "mosaic", s: "spot" };
+  function applyTexts() {
+    document.title = t("title"); document.documentElement.lang = lang;
+    const extra = { hl: "shiftLine", line: "shiftLine", arrow: "shiftLine", rect: "shiftBox", ellipse: "shiftOval" }, sep = lang === "en" ? ", " : "，";
+    all("[data-tool]").forEach((b) => {
+      const k = b.dataset.tool, key = Object.keys(KEYS).find((x) => KEYS[x] === k).toUpperCase();
+      b.querySelector(".lbl").textContent = t(k);
+      b.title = `${t(k + "Tip") || t(k) + (extra[k] ? sep + t(extra[k]) : "")} (${key})`;
+    });
+    all("[data-kind]").forEach((b) => { const k = b.dataset.kind; b.textContent = t(k === "blur" ? "kBlur" : "kMosaic"); b.title = `${b.textContent} (${k === "blur" ? "B" : "M"})`; });
+    all("[data-size]").forEach((b) => { b.textContent = t("s" + b.dataset.size); });
+    $("undo").title = t("undo") + " (Ctrl+Z)"; $("redo").title = t("redo") + " (Ctrl+Y)"; $("del").title = t("del") + " (Delete)";
+    $("ocr").querySelector("span").textContent = t("ocr"); $("ocr").title = t("ocrTip");
+    $("cancel").textContent = t("cancel");
+    $("done").querySelector("span").textContent = t("done"); $("done").title = t("doneTip") + " (Ctrl+S)";
+  }
+  applyTexts();
+  invoke("get_settings").then((raw) => {
+    const s = JSON.parse(raw || "{}");
+    lang = (s.lang === "auto" ? s.sys_lang : s.lang) === "en" ? "en" : "zh";
+    applyTexts();
+  }).catch(() => {});
+
+  /* ---------- state ---------- */
+  const COLORS = ["#e5252a", "#f0a020", "#ffd83d", "#58b980", "#5db2fc", "#193584", "#2b2a27", "#ffffff"];
+  let tool = "pen", sizeLv = 2, kind = "mosaic";
+  // the highlighter keeps a colour of its own: a red one is hardly ever wanted
+  const colors = { hl: "#ffd83d", any: COLORS[0] };
+  const colorKey = () => (tool === "hl" ? "hl" : "any");
+  let base = null, path = "", small = null, light = null;
+  const H = MARKS.history();
+  let cur = null;      // being drawn
+  let sel = null;      // id of the selected mark
+  let grab = null;     // {id, from, now}: the selected mark, being dragged
+  let nextId = 1;
+  const picked = () => (sel === null ? null : H.get(sel));
+
+  COLORS.forEach((c) => {
+    const s = document.createElement("span"); s.className = "sw"; s.style.background = c; s.title = c; s.dataset.c = c;
+    s.onclick = () => { commitText(); if (picked()) restyle({ c }); else colors[colorKey()] = c; syncUi(); };
     $("colors").appendChild(s);
   });
-  document.querySelectorAll("[data-tool]").forEach((b) => b.onclick = () => setTool(b.dataset.tool));
-  document.querySelectorAll("[data-size]").forEach((b) => b.onclick = () => {
-    sizeLv = +b.dataset.size; document.querySelectorAll("[data-size]").forEach((z) => z.classList.remove("on")); b.classList.add("on");
-  });
-  function setTool(t) {
+  all("[data-tool]").forEach((b) => b.onclick = () => setTool(b.dataset.tool));
+  all("[data-size]").forEach((b) => b.onclick = () => { commitText(); if (picked()) restyle({ lv: +b.dataset.size }); else sizeLv = +b.dataset.size; syncUi(); });
+  all("[data-kind]").forEach((b) => b.onclick = () => setKind(b.dataset.kind));
+  function setKind(k) { const o = picked(); if (o && o.t === "mosaic") restyle({ k }); else kind = k; syncUi(); }
+  function setTool(k) {
     commitText();
-    tool = t; document.querySelectorAll("[data-tool]").forEach((z) => z.classList.toggle("on", z.dataset.tool === t));
-    cv.style.cursor = t === "text" ? "text" : "crosshair";
+    tool = k; select(null);
+    cv.style.cursor = k === "text" ? "text" : k === "select" ? "default" : "crosshair";
+  }
+  function select(id) { sel = id; syncUi(); render(); }
+  /* The bar shows the selected mark's looks, or what the next one will get. */
+  function syncUi() {
+    const o = picked();
+    all("[data-tool]").forEach((z) => z.classList.toggle("on", z.dataset.tool === tool));
+    const c = o ? o.c : colors[colorKey()], lv = o ? o.lv : sizeLv, k = o ? o.k : kind;
+    all(".sw").forEach((z) => z.classList.toggle("on", z.dataset.c === c));
+    all("[data-size]").forEach((z) => z.classList.toggle("on", +z.dataset.size === lv));
+    all("[data-kind]").forEach((z) => z.classList.toggle("on", z.dataset.kind === k));
+    $("kinds").hidden = !(o ? o.t === "mosaic" : tool === "mosaic");
+    $("undo").disabled = !H.canUndo(); $("redo").disabled = !H.canRedo(); $("del").disabled = !o;
+  }
+  syncUi();
+
+  /* ---------- sizes ---------- */
+  // They scale with the picture, so marks look the same on small and large shots.
+  const unit = () => Math.max(1.5, Math.min(cv.width, cv.height) / 320);
+  function sized(o) {
+    const pick = (...l) => unit() * l[o.lv - 1];
+    if (o.t === "text") { o.f = Math.round(pick(9, 13, 19)); measure(o); }
+    else if (o.t === "num") o.r = pick(7, 9.5, 13);
+    else if (o.t === "hl") o.w = pick(7, 11, 17);
+    else if (o.t !== "mosaic" && o.t !== "spot") o.w = pick(1.2, 2.2, 4);
+    return o;
+  }
+  const FONT = '"Microsoft YaHei", "Segoe UI", sans-serif', LEAD = 1.25;
+  function measure(o) {
+    ctx.save(); ctx.font = `${o.f}px ${FONT}`;
+    const l = o.s.split("\n");
+    o.tw = Math.max(...l.map((x) => ctx.measureText(x).width)); o.th = l.length * o.f * LEAD;
+    ctx.restore();
+  }
+  function make(o) { return sized(Object.assign({ id: nextId++, lv: sizeLv }, o.t === "mosaic" ? { k: kind } : o.t === "spot" ? {} : { c: colors[colorKey()] }, o)); }
+  function restyle(ch) {
+    const o = picked(); if (!o || Object.keys(ch).every((k) => !(k in o) || o[k] === ch[k])) return;
+    H.replace(sized(Object.assign({}, o, ch))); render();
   }
 
-  // sizes scale with the picture so marks look the same on small and large shots
-  const unit = () => Math.max(1.5, Math.min(cv.width, cv.height) / 320);
-  const lineW = () => unit() * [0, 1.2, 2.2, 4][sizeLv];
-  const fontPx = () => Math.round(unit() * [0, 9, 13, 19][sizeLv]);
-
+  /* ---------- the picture ---------- */
   (async function load() {
     try {
       const label = win() ? win().label : "";
@@ -105,41 +202,84 @@
       const img = new Image();
       img.onload = () => {
         base = img; cv.width = img.naturalWidth; cv.height = img.naturalHeight;
-        // pixelated copy for the mosaic tool
+        // One pixel per block. Mosaic and blur are both drawn from this copy,
+        // so neither has more left of the original than the other.
         const block = Math.max(6, Math.round(Math.min(cv.width, cv.height) / 60));
-        const small = document.createElement("canvas");
-        small.width = Math.max(1, Math.ceil(cv.width / block)); small.height = Math.max(1, Math.ceil(cv.height / block));
-        small.getContext("2d").drawImage(img, 0, 0, small.width, small.height);
-        mosaicCv = document.createElement("canvas"); mosaicCv.width = cv.width; mosaicCv.height = cv.height;
-        const m = mosaicCv.getContext("2d"); m.imageSmoothingEnabled = false; m.drawImage(small, 0, 0, cv.width, cv.height);
+        small = shrunk(img, Math.ceil(cv.width / block), Math.ceil(cv.height / block));
+        const k = 96 / Math.max(cv.width, cv.height), l = shrunk(img, Math.ceil(cv.width * k), Math.ceil(cv.height * k));
+        light = l.getContext("2d").getImageData(0, 0, l.width, l.height);
         render();
       };
+      img.onerror = () => toast(t("openFail") + path);
       img.src = src;
-    } catch (e) { toast("无法打开图片：" + e); }
+    } catch (e) { toast(t("openFail") + e); }
   })();
-
-  function pos(e) {
-    const r = cv.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height };
+  function shrunk(img, w, h) {
+    const c = document.createElement("canvas"); c.width = Math.max(1, w); c.height = Math.max(1, h);
+    const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
+    return c;
   }
-  function render() {
+
+  /* ---------- drawing ---------- */
+  function shown() {
+    const l = H.marks.filter((o) => !(textAt && textAt.id === o.id)).map((o) => (grab && grab.id === o.id ? grab.now : o));
+    return cur ? l.concat([cur]) : l;
+  }
+  function render(plain) {
     if (!base) return;
+    const marks = shown();
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.drawImage(base, 0, 0);
-    ops.forEach(drawOp);
-    if (cur) drawOp(cur);
+    const spots = marks.filter((o) => o.t === "spot");
+    darken(spots, null);
+    marks.forEach((o) => { drawMark(o, marks); if (o.t === "mosaic") darken(spots, MARKS.boxOf(o.a, o.b)); });
+    if (!plain && picked()) frame(grab ? grab.now : picked());
   }
-  function drawOp(o) {
+  /* Spotlights: everything outside all of them gets darker; the marks drawn
+   * on top stay bright. A mosaic brings a piece of the picture back, so that
+   * piece (`only`) is darkened again. */
+  function darken(spots, only) {
+    if (!spots.length) return;
     ctx.save();
-    ctx.strokeStyle = o.c; ctx.fillStyle = o.c; ctx.lineWidth = o.w; ctx.lineCap = "round"; ctx.lineJoin = "round";
-    if (o.t === "pen") {
+    if (only) { ctx.beginPath(); ctx.rect(only.x, only.y, only.w, only.h); ctx.clip(); }
+    spots.forEach((o) => {
+      const r = MARKS.boxOf(o.a, o.b);
+      ctx.beginPath(); ctx.rect(0, 0, cv.width, cv.height); ctx.roundRect(r.x, r.y, r.w, r.h, Math.min(unit() * 3, r.w / 2, r.h / 2));
+      ctx.clip("evenodd");
+    });
+    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.restore();
+  }
+  const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  /* Is the picture light along this stroke? Ink on paper is multiplied (black
+   * text stays black); on a dark window that would show nothing. */
+  function onLight(o) {
+    if (!light) return true;
+    let sum = 0;
+    o.pts.forEach((p) => {
+      const x = Math.max(0, Math.min(light.width - 1, Math.floor(p.x * light.width / cv.width))), y = Math.max(0, Math.min(light.height - 1, Math.floor(p.y * light.height / cv.height)));
+      const i = (y * light.width + x) * 4; sum += 0.299 * light.data[i] + 0.587 * light.data[i + 1] + 0.114 * light.data[i + 2];
+    });
+    return sum / o.pts.length > 110;
+  }
+  function drawMark(o, marks) {
+    ctx.save();
+    if (o.c) { ctx.strokeStyle = o.c; ctx.fillStyle = o.c; }
+    ctx.lineWidth = o.w || 1; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if (o.t === "pen" || o.t === "hl") {
+      if (o.t === "hl") {
+        const c = rgb(o.c); ctx.lineCap = "butt";
+        if (onLight(o)) { ctx.globalCompositeOperation = "multiply"; ctx.strokeStyle = `rgb(${c.map((v) => Math.round(v + (255 - v) * 0.35)).join()})`; }
+        else ctx.strokeStyle = `rgba(${c.join()},0.4)`;
+      }
       ctx.beginPath(); o.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+    } else if (o.t === "line") {
+      ctx.beginPath(); ctx.moveTo(o.a.x, o.a.y); ctx.lineTo(o.b.x, o.b.y); ctx.stroke();
     } else if (o.t === "rect") {
-      ctx.strokeRect(Math.min(o.a.x, o.b.x), Math.min(o.a.y, o.b.y), Math.abs(o.b.x - o.a.x), Math.abs(o.b.y - o.a.y));
+      const r = MARKS.boxOf(o.a, o.b); ctx.strokeRect(r.x, r.y, r.w, r.h);
     } else if (o.t === "ellipse") {
-      ctx.beginPath();
-      ctx.ellipse((o.a.x + o.b.x) / 2, (o.a.y + o.b.y) / 2, Math.abs(o.b.x - o.a.x) / 2, Math.abs(o.b.y - o.a.y) / 2, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      const r = MARKS.boxOf(o.a, o.b);
+      ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2); ctx.stroke();
     } else if (o.t === "arrow") {
       const ang = Math.atan2(o.b.y - o.a.y, o.b.x - o.a.x), head = o.w * 4.2;
       const bx = o.b.x - Math.cos(ang) * head * 0.6, by = o.b.y - Math.sin(ang) * head * 0.6;
@@ -149,107 +289,169 @@
       ctx.lineTo(o.b.x - head * Math.cos(ang + 0.42), o.b.y - head * Math.sin(ang + 0.42));
       ctx.closePath(); ctx.fill();
     } else if (o.t === "mosaic") {
-      const x = Math.min(o.a.x, o.b.x), y = Math.min(o.a.y, o.b.y), w = Math.abs(o.b.x - o.a.x), h = Math.abs(o.b.y - o.a.y);
-      if (w > 0 && h > 0) ctx.drawImage(mosaicCv, x, y, w, h, x, y, w, h);
+      const r = MARKS.boxOf(o.a, o.b);
+      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+      ctx.imageSmoothingEnabled = o.k === "blur"; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(small, 0, 0, cv.width, cv.height);
     } else if (o.t === "text") {
-      ctx.font = `${o.f}px "Microsoft YaHei", "Segoe UI", sans-serif`; ctx.textBaseline = "top";
-      String(o.s).split("\n").forEach((ln, i) => ctx.fillText(ln, o.p.x, o.p.y + i * o.f * 1.25));
+      ctx.font = `${o.f}px ${FONT}`; ctx.textBaseline = "top";
+      o.s.split("\n").forEach((ln, i) => ctx.fillText(ln, o.p.x, o.p.y + i * o.f * LEAD));
     } else if (o.t === "num") {
       const r = o.r; ctx.beginPath(); ctx.arc(o.p.x, o.p.y, r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = o.c.toLowerCase() === "#ffffff" ? "#2b2a27" : "#fff";
+      ctx.fillStyle = o.c === "#ffffff" || o.c === "#ffd83d" ? "#2b2a27" : "#fff";
       ctx.font = `bold ${Math.round(r * 1.15)}px "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(String(o.n), o.p.x, o.p.y + r * 0.04);
+      ctx.fillText(String(MARKS.numberOf(marks, o)), o.p.x, o.p.y + r * 0.04);
     }
     ctx.restore();
   }
-  function push(o) { ops.push(o); redo = []; render(); }
+  /* The dashed frame around the selected mark (not part of the result). */
+  const scale = () => cv.getBoundingClientRect().width / cv.width || 1;
+  function frame(o) {
+    const k = 1 / scale(), b = MARKS.bounds(o), d = 4 * k;
+    ctx.save(); ctx.lineWidth = 1.5 * k;
+    ctx.strokeStyle = "#fff"; ctx.strokeRect(b.x - d, b.y - d, b.w + 2 * d, b.h + 2 * d);
+    ctx.setLineDash([5 * k, 4 * k]); ctx.strokeStyle = "#2b2a27"; ctx.strokeRect(b.x - d, b.y - d, b.w + 2 * d, b.h + 2 * d);
+    ctx.restore();
+  }
+  window.addEventListener("resize", () => { if (picked()) render(); });
 
+  /* ---------- mouse ---------- */
+  function pos(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height };
+  }
+  const under = (p) => MARKS.hit(H.marks, p, 5 / scale());
   cv.addEventListener("mousedown", (e) => e.preventDefault());
   cv.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !base) return;
     e.preventDefault();
     const p = pos(e);
-    if (tool === "text") { startText(e, p); return; }
-    if (tool === "num") { push({ t: "num", p, n: numNext++, c: color, r: unit() * [0, 7, 9.5, 13][sizeLv] }); return; }
+    commitText();
+    if (tool === "text") { startText(p, null); return; }
+    if (tool === "num") { H.add(make({ t: "num", p })); syncUi(); render(); return; }
     cv.setPointerCapture(e.pointerId);
-    cur = tool === "pen" ? { t: "pen", pts: [p], c: color, w: lineW() } : { t: tool, a: p, b: p, c: color, w: lineW() };
+    if (tool === "select") {
+      const o = under(p);
+      if (o) grab = { id: o.id, from: p, now: o };
+      select(o ? o.id : null);
+      return;
+    }
+    cur = make(tool === "pen" || tool === "hl" ? { t: tool, pts: [p] } : { t: tool, a: p, b: p });
   });
   cv.addEventListener("pointermove", (e) => {
-    if (!cur) return;
     const p = pos(e);
-    if (cur.t === "pen") cur.pts.push(p);
-    else if (e.shiftKey && (cur.t === "rect" || cur.t === "ellipse")) {
-      const d = Math.max(Math.abs(p.x - cur.a.x), Math.abs(p.y - cur.a.y));
-      cur.b = { x: cur.a.x + Math.sign(p.x - cur.a.x) * d, y: cur.a.y + Math.sign(p.y - cur.a.y) * d };
-    } else cur.b = p;
+    if (grab) {
+      const o = H.get(grab.id), d = MARKS.limit(o, p.x - grab.from.x, p.y - grab.from.y, cv.width, cv.height, 12 / scale());
+      // a click that trembles is not a move
+      if (grab.now === o && Math.hypot(p.x - grab.from.x, p.y - grab.from.y) * scale() < 3) return;
+      grab.now = MARKS.move(o, d.dx, d.dy); render();
+      return;
+    }
+    if (!cur) { if (tool === "select") cv.style.cursor = under(p) ? "move" : "default"; return; }
+    if (cur.t === "pen" || (cur.t === "hl" && !e.shiftKey)) cur.pts.push(p);
+    else if (cur.t === "hl") cur.pts = [cur.pts[0], MARKS.straight(cur.pts[0], p)];
+    else if (!e.shiftKey) cur.b = p;
+    else cur.b = cur.t === "line" || cur.t === "arrow" ? MARKS.straight(cur.a, p) : cur.t === "rect" || cur.t === "ellipse" ? MARKS.square(cur.a, p) : p;
     render();
   });
   const endDraw = () => {
+    if (grab) { const g = grab; grab = null; if (g.now !== H.get(g.id)) H.replace(g.now); syncUi(); render(); return; }
     if (!cur) return;
     const o = cur; cur = null;
-    const tiny = o.t === "pen" ? o.pts.length < 2 : Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y) < 3;
-    if (!tiny) push(o); else render();
+    const b = o.a && MARKS.boxOf(o.a, o.b);
+    const tiny = o.pts ? o.pts.length < 2 : o.t === "mosaic" || o.t === "spot" ? b.w < 3 || b.h < 3 : Math.hypot(b.w, b.h) < 3;
+    if (!tiny) H.add(o);
+    syncUi(); render();
   };
   cv.addEventListener("pointerup", endDraw);
   cv.addEventListener("pointercancel", endDraw);
+  cv.addEventListener("dblclick", (e) => {
+    if (tool !== "select" || !base) return;
+    const o = under(pos(e));
+    if (o && o.t === "text") { select(null); startText(o.p, o); }
+  });
 
-  // text tool: an editable box over the canvas, committed on Enter/blur
+  /* ---------- text ----------
+   * An editable box over the canvas, committed on Enter / blur. `old` = the
+   * text mark being changed. */
   let textAt = null;
-  function startText(e, p) {
-    commitText();
-    const r = cv.getBoundingClientRect(), st = $("stage").getBoundingClientRect();
-    const scale = r.width / cv.width;
-    textAt = { p, f: fontPx(), c: color };
+  function startText(p, old) {
+    const o = old || make({ t: "text", p, s: "" });
+    textAt = { id: old ? old.id : null, o };
+    const r = cv.getBoundingClientRect(), st = $("stage").getBoundingClientRect(), k = scale(), f = Math.max(11, o.f * k);
     Object.assign(txt.style, {
-      display: "block", left: (e.clientX - st.left) + "px", top: (e.clientY - st.top) + "px",
-      fontSize: Math.max(11, textAt.f * scale) + "px", color: color === "#ffffff" ? "#fff" : color,
-      background: color === "#ffffff" ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.7)",
+      display: "block", fontSize: f + "px", color: o.c,
+      // (its padding and border, and the space above the letters in a line)
+      left: r.left - st.left + p.x * k - 5.5 + "px", top: r.top - st.top + p.y * k - 3.5 - f * (LEAD - 1) / 2 + "px",
+      background: o.c === "#ffffff" || o.c === "#ffd83d" ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.7)",
     });
-    txt.textContent = ""; txt.focus(); setTimeout(() => txt.focus(), 30);
+    txt.textContent = old ? old.s : ""; render();
+    const focus = () => { txt.focus(); if (old) { const g = getSelection(); g.selectAllChildren(txt); } };
+    focus(); setTimeout(() => { if (textAt && document.activeElement !== txt) focus(); }, 30);
   }
   function commitText() {
     if (!textAt) return;
-    const s = txt.innerText.replace(/\n$/, "");
-    if (s.trim()) push({ t: "text", p: textAt.p, s, f: textAt.f, c: textAt.c });
-    textAt = null; txt.style.display = "none"; txt.textContent = "";
+    const { id, o } = textAt, s = txt.innerText.replace(/\r/g, "").replace(/\n$/, "");
+    endText();
+    if (s.trim() ? s !== o.s : id !== null) {
+      if (!s.trim()) H.remove(id);
+      else { const n = Object.assign({}, o, { s }); measure(n); if (id === null) H.add(n); else H.replace(n); }
+    }
+    syncUi(); render();
   }
+  function endText() { textAt = null; txt.blur(); txt.style.display = "none"; txt.textContent = ""; } // (hidden with the focus still in it, it would swallow the next key)
   txt.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitText(); }
-    if (e.key === "Escape") { e.preventDefault(); textAt = null; txt.style.display = "none"; }
     e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return; // the input method's own Enter / Esc
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitText(); }
+    else if (e.key === "Escape") { e.preventDefault(); endText(); render(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); done(); }
   });
-  txt.addEventListener("blur", () => setTimeout(commitText, 0));
+  txt.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+  txt.addEventListener("blur", () => { const at = textAt; setTimeout(() => { if (textAt === at) commitText(); }, 0); });
 
-  function undo() { commitText(); if (!ops.length) return; const o = ops.pop(); redo.push(o); if (o.t === "num") numNext = Math.max(1, numNext - 1); render(); }
-  function redoOp() { if (!redo.length) return; const o = redo.pop(); ops.push(o); if (o.t === "num") numNext++; render(); }
-  $("undo").onclick = undo; $("redo").onclick = redoOp;
+  /* ---------- buttons, keys ---------- */
+  function step(f) { commitText(); if (cur || grab) return; f(); if (!picked()) sel = null; syncUi(); render(); }
+  const undo = () => step(H.undo), redo = () => step(H.redo);
+  const del = () => step(() => { if (picked()) H.remove(sel); });
+  $("tools").addEventListener("click", () => { if (document.activeElement !== txt) document.activeElement.blur(); }); // Enter and Space aren't for the button clicked last
+  $("undo").onclick = undo; $("redo").onclick = redo; $("del").onclick = del;
 
   function closeSelf() { const w = win(); if (w) w.close(); else window.close(); }
   async function done() {
-    commitText(); if (!base) return;
+    commitText(); if (!base || $("done").disabled) return;
     $("done").disabled = true;
     try {
+      render(true);
       await invoke("save_annotated", { data: cv.toDataURL("image/png") });
       closeSelf();
-    } catch (e) { $("done").disabled = false; toast("保存失败：" + e); }
+    } catch (e) { $("done").disabled = false; render(); toast(t("saveFail") + e); }
   }
   $("done").onclick = done;
-  $("cancel").onclick = () => { if (ops.length && !confirm("放弃这些标注？")) return; closeSelf(); };
+  $("cancel").onclick = () => { commitText(); if (H.marks.length && !confirm(t("discard"))) return; closeSelf(); };
   $("ocr").onclick = async () => {
     if (!path) return;
-    try { await invoke("ocr_to_line", { path }); } catch (e) { toast("识别失败：" + e); }
+    try { await invoke("ocr_to_line", { path }); } catch (e) { toast(t("ocrFail") + e); }
   };
 
   document.addEventListener("keydown", (e) => {
     if (e.target === txt) return;
-    const k = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
-    else if ((e.ctrlKey || e.metaKey) && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redoOp(); }
-    else if ((e.ctrlKey || e.metaKey) && k === "s") { e.preventDefault(); done(); }
-    else if (e.key === "Escape") $("cancel").click();
-    else if (!e.ctrlKey && !e.altKey) {
-      const map = { p: "pen", a: "arrow", r: "rect", e: "ellipse", t: "text", m: "mosaic", n: "num" };
-      if (map[k]) setTool(map[k]);
+    const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
+    else if (mod && k === "s") { e.preventDefault(); done(); }
+    else if (e.key === "Escape") { if (picked()) select(null); else $("cancel").click(); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && picked()) { e.preventDefault(); del(); }
+    else if (e.key.startsWith("Arrow") && picked() && !mod && !grab) {
+      e.preventDefault();
+      const o = picked(), s = (e.shiftKey ? 10 : 1) * Math.max(1, Math.round(1 / scale()));
+      const [x, y] = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+      const d = MARKS.limit(o, x, y, cv.width, cv.height, 12 / scale());
+      H.replace(MARKS.move(o, d.dx, d.dy), "nudge:" + o.id); syncUi(); render();
+    } else if (!mod && !e.altKey && KEYS[k]) {
+      e.preventDefault();
+      setTool(KEYS[k]);
+      if (KEYS[k] === "mosaic") setKind(k === "b" ? "blur" : "mosaic");
     }
   });
 </script>
