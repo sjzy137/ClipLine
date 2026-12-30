@@ -77,7 +77,9 @@
     const i = k ? s.out.indexOf(k) : -1;
     if (i < 0) return null;
     const a = s.at[i], b = s.at[i + k.length - 1] + 1, line = (x) => x.replace(/\s+/g, " ");
-    return [(a > 6 ? "…" : "") + line(c.ocr.slice(Math.max(0, a - 6), a)), line(c.ocr.slice(a, b)), line(c.ocr.slice(b, b + 24))];
+    let from = Math.max(0, a - 6);
+    for (let n = 0; n < 8 && from && /\w\w/.test(c.ocr.slice(from - 1, from + 1)); n++) from--; // not in the middle of an English word
+    return [(from ? "…" : "") + line(c.ocr.slice(from, a)), line(c.ocr.slice(a, b)), line(c.ocr.slice(b, b + 24))];
   }
 
   const API = { hit, search, snippet, sourceName };

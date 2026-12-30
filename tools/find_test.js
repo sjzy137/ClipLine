@@ -24,6 +24,7 @@ eq("picture not read yet", F.hit({ vis: "image" }, "支付"), "");
 eq("nothing typed", ids(" ").length, 7);
 eq("snippet", F.snippet(pic, "收款成功"), ["微信 支付 ", "收款 成功", " ¥12.00 Invoice No. ＡＢ-1"]);
 eq("snippet cut in front", F.snippet({ ocr: "一二三四五六七八九十甲乙" }, "甲"), ["…五六七八九十", "甲", "乙"]);
+eq("snippet keeps the word in front whole", F.snippet({ ocr: "Total of invoice 48213" }, "48213"), ["…invoice ", "48213", ""]);
 eq("no snippet", F.snippet(pic, "没有"), null);
 eq("source names", [wx, art, plain].map(F.sourceName), ["微信", "微信", ""]);
 console.log(bad ? bad + " failed" : "all ok"); process.exit(bad ? 1 : 0);

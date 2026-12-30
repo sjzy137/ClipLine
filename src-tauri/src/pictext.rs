@@ -86,6 +86,8 @@ fn run(emit: fn(&str, Option<String>), hold: fn() -> bool) {
                 Some(j) => j,
                 None => {
                     w.running = false;
+                    drop(w);
+                    give_back();
                     return;
                 }
             }
@@ -130,6 +132,16 @@ fn low_priority() {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
     }
 }
+/// The recogniser's data stays mapped (about 12 MB) and can't be unloaded
+/// safely: the `windows` crate keeps pointers into it. Not needed for now, so
+/// let Windows take those pages out of the working set.
+#[cfg(windows)]
+fn give_back() {
+    use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+    unsafe {
+        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+    }
+}
 #[cfg(windows)]
 fn idle_ms() -> u32 {
     use windows::Win32::System::SystemInformation::GetTickCount;
@@ -145,6 +157,8 @@ fn idle_ms() -> u32 {
 }
 #[cfg(not(windows))]
 fn low_priority() {}
+#[cfg(not(windows))]
+fn give_back() {}
 #[cfg(not(windows))]
 fn idle_ms() -> u32 {
     u32::MAX
