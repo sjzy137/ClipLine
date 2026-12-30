@@ -161,13 +161,13 @@ mod imp {
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_R, VK_RWIN, VK_SHIFT,
+        GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, MOD_NOREPEAT, VK_ESCAPE, VK_R,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, GetCursorPos, GetMessageW, IsWindowVisible, KillTimer,
         LoadCursorW, PostMessageW, RegisterClassW, SendMessageW, SetLayeredWindowAttributes, SetTimer, SetWindowPos,
         ShowWindow, TranslateMessage, HWND_TOPMOST, IDC_CROSS, LWA_ALPHA, MSG, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_DPICHANGED, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_LBUTTONUP,
+        SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_DPICHANGED, WM_ERASEBKGND, WM_HOTKEY, WM_LBUTTONDOWN, WM_LBUTTONUP,
         WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
         WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
@@ -175,6 +175,7 @@ mod imp {
     const MSG_SHOW: u32 = WM_APP + 1;
     const MSG_HIDE: u32 = WM_APP + 2; // wparam = the generation it was meant for
     const TIMER: usize = 1;
+    const HOTKEY_R: i32 = 1;
     /// Never keep the desktop covered longer than this, whatever went wrong
     /// with the overlay (unless a selection is being dragged).
     const LONGEST: Duration = Duration::from_secs(8);
@@ -188,7 +189,8 @@ mod imp {
         line: i32,
         early: Early,
         since: Option<Instant>,
-        r_up: bool, // R was up since: a hotkey with R in it doesn't count
+        r_up: bool, // R was up since: the screenshot hotkey may have an R in it
+        r_ours: bool, // R is registered as a hotkey
         up: bool,
         on_cancel: Option<fn()>,
     }
@@ -310,6 +312,7 @@ mod imp {
                 },
                 since: Some(Instant::now()),
                 r_up: false,
+                r_ours: s.r_ours,
                 up: false,
                 on_cancel: Some(on_cancel),
             };
@@ -430,7 +433,19 @@ mod imp {
         }
     }
 
+    /// While the picture is up, the keyboard still belongs to the program
+    /// underneath: without this, R would also be typed into its document.
+    /// The overlay gets its own R again as soon as it takes over.
+    /// (Only on the window's own thread.)
+    unsafe fn own_r(h: HWND, on: bool) {
+        if st().r_ours != on {
+            let ok = if on { RegisterHotKey(h, HOTKEY_R, MOD_NOREPEAT, VK_R.0 as u32).is_ok() } else { UnregisterHotKey(h, HOTKEY_R).is_ok() };
+            st().r_ours = on && ok;
+        }
+    }
+
     unsafe fn put_away(h: HWND) {
+        own_r(h, false);
         let _ = KillTimer(h, TIMER);
         let _ = ShowWindow(h, SW_HIDE);
         let mut s = st();
@@ -465,6 +480,7 @@ mod imp {
                 let _ = InvalidateRect(h, None, false);
                 let _ = UpdateWindow(h);
                 let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
+                own_r(h, shown);
                 SetTimer(h, TIMER, 15, None);
                 st().up = shown;
                 LRESULT(0)
@@ -486,17 +502,21 @@ mod imp {
                     // (It never has the keyboard focus.)
                     cancel();
                 } else {
-                    let held = |k: VIRTUAL_KEY| GetAsyncKeyState(k.0 as i32) < 0;
-                    let (r, other) = (held(VK_R), held(VK_CONTROL) || held(VK_MENU) || held(VK_SHIFT) || held(VK_LWIN) || held(VK_RWIN));
-                    let hit = {
+                    let up = GetAsyncKeyState(VK_R.0 as i32) >= 0;
+                    let done = {
                         let mut s = st();
-                        let hit = r && !other && s.r_up;
-                        s.r_up = !r;
-                        hit
+                        s.r_up |= up;
+                        s.early.taken || s.early.cancelled
                     };
-                    if hit {
-                        change(h, |e| e.want_last());
+                    if done {
+                        own_r(h, false);
                     }
+                }
+                LRESULT(0)
+            }
+            WM_HOTKEY => {
+                if st().r_up {
+                    change(h, |e| e.want_last());
                 }
                 LRESULT(0)
             }

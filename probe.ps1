@@ -47,6 +47,12 @@ $b = Size (Pics)[-1]; Check "R after loading: same region" (((Pics)[-1].Name -ne
 # 3. R on the frozen picture
 Start-Sleep 1; $old = (Pics)[-1].Name; $n = Shot; Start-Sleep -m 150; $early = (Handed) -eq $n; Key 0x52; WaitHand $n; Start-Sleep -m 600; Snap "5-early"; Key 0x0D; Start-Sleep 3
 $c = Size (Pics)[-1]; Check "R while still loading (early=$early)" (((Pics)[-1].Name -ne $old) -and $c -eq "420x280") "$c $old"
+Start-Sleep 1; Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$np0 = Get-Process notepad | select -First 1; $el = [Windows.Automation.AutomationElement]::FromHandle($np0.MainWindowHandle); $doc = $el.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ClassNameProperty), "Edit"))
+$txt = $doc.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value; Check "nothing typed into the program underneath" ($txt -eq "") "[$txt]"
+[U]::mouse_event(1,0,0,0,[UIntPtr]::Zero); (New-Object -ComObject WScript.Shell).AppActivate($np0.Id) | Out-Null; Start-Sleep 1; Key 0x52; Start-Sleep -m 500
+$txt = $doc.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value; Check "R types again afterwards" ($txt -eq "r") "[$txt]"
+Key 0x08
 # 4. the whole desktop does not count as a region
 Start-Sleep 1; $n = Shot; WaitHand $n; Start-Sleep -m 500; Key 0x44; Start-Sleep 4
 $j = Get-Content "$cfg\last-shot.json" -Raw; Check "whole desktop is no region" ($j -match "\[200,150,420,280\]") $j
@@ -67,7 +73,7 @@ Copy-Item (Pics)[-1].FullName out\9-annotated.png
 # 6. pages
 $before = (Pics).Count; Set-Clipboard "T:collage"; $w = WaitWin "Collage"; Check "collage window" ($w -ne $null) ""; Start-Sleep 7; Snap "10-collage"; "collage: $w"
 $q = $w.Split("|"); [U]::SetCursorPos([int]$q[1]+[int]$q[3]/2,[int]$q[2]+12); [U]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [U]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -m 500
-$dir = "$env:TEMP\pg"; New-Item -ItemType Directory -Force $dir | Out-Null; "x" | Out-File "$dir\t-2.png"
+$dir = "C:\pg"; New-Item -ItemType Directory -Force $dir | Out-Null; "x" | Out-File "$dir\t-2.png"
 Key 0x78; for($i=0;$i -lt 60;$i++){ if([U]::Wins() | ? { $_ -like "*Save*" }){break}; Start-Sleep -m 250 }; Start-Sleep 2; [U]::Wins() -join " ; "; Snap "11-saveas"; [Windows.Forms.SendKeys]::SendWait("$dir\t.png"); Start-Sleep -m 500; Key 0x0D; Start-Sleep 5; Snap "12-saved"
 $f = @(Get-ChildItem $dir | sort Name | % Name); "files: $($f -join ', ')"; Check "saved beside the file that was there" (($f -contains "t (2)-1.png") -and ($f -contains "t (2)-2.png") -and (Get-Item "$dir\t-2.png").Length -lt 20) ($f -join ", ")
 Key 0x0D; Start-Sleep 6

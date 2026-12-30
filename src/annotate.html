@@ -20,6 +20,7 @@
   .sw.on { box-shadow: 0 0 0 2px var(--ink); }
   .tb:disabled { opacity: 0.35; cursor: default; background: transparent; }
   .lbl:not(:empty) { margin-left: 4px; }
+  .keep { display: inline-flex; gap: inherit; }
   #acts { margin-left: auto; white-space: nowrap; } /* wraps as one, to the right */
   /* Mosaic and blur take the place of colours and sizes, which they have no
      use for: the bar keeps its width, or it would wrap and the picture jump. */
@@ -70,9 +71,11 @@
       </span>
     </span>
     <span class="sep"></span>
-    <button class="tb" id="undo" data-ico="undo"></button>
-    <button class="tb" id="redo" data-ico="redo"></button>
-    <button class="tb" id="del" data-ico="trash"></button>
+    <span class="keep">
+      <button class="tb" id="undo" data-ico="undo"></button>
+      <button class="tb" id="redo" data-ico="redo"></button>
+      <button class="tb" id="del" data-ico="trash"></button>
+    </span>
     <span id="acts">
       <button class="act" id="ocr" data-ico="ocr"><span></span></button>
       <button class="act" id="cancel"></button>
